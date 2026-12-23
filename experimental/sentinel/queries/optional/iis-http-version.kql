@@ -1,0 +1,4 @@
+W3CIISLog
+| where TimeGenerated >= ago(1h)
+| summarize Requests=count() by Version=tostring(csVersion)
+| order by Requests desc

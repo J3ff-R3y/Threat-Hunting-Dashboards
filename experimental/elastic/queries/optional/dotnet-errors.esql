@@ -1,0 +1,6 @@
+FROM logs-windows.application-*,logs-system.application-*
+| WHERE @timestamp >= NOW() - 1 hour
+| WHERE winlog.provider_name IN (".NET Runtime","ASP.NET 4.0.30319.0","Application Error","IIS-W3SVC-WP")
+| STATS events = COUNT(*) BY host.name, winlog.provider_name, event.code
+| SORT events DESC
+| LIMIT 100

@@ -1,0 +1,7 @@
+FROM logs-endpoint.events.process-*
+| WHERE @timestamp >= NOW() - 1 hour
+| EVAL parent = TO_LOWER(process.parent.name), child = TO_LOWER(process.name)
+| WHERE parent IN ("w3wp.exe","dotnet.exe","nginx","nginx.exe","httpd","apache2") AND child IN ("cmd.exe","powershell.exe","pwsh.exe","sh","bash","curl","curl.exe","wget","python","python.exe")
+| STATS events = COUNT(*) BY host.name, parent, child
+| SORT events DESC
+| LIMIT 100

@@ -1,0 +1,6 @@
+DeviceProcessEvents
+| where Timestamp >= ago(1h)
+| where InitiatingProcessFileName in~ ("w3wp.exe","dotnet.exe","nginx","nginx.exe","httpd","apache2")
+| where FileName in~ ("cmd.exe","powershell.exe","pwsh.exe","sh","bash","curl","curl.exe","wget","python","python.exe")
+| project Timestamp, DeviceId, DeviceName, Parent=InitiatingProcessFileName, Child=FileName, SHA1, ReportId
+| top 100 by Timestamp desc

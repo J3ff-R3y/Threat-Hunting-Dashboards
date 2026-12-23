@@ -1,0 +1,7 @@
+let Web = WebAccess_CL
+| project TimeGenerated, Dataset=tostring(Dataset), Server=tostring(Server), Client=tostring(Client), Path=tostring(Path), Uri=tostring(Uri), UA=tostring(UserAgent), Status=toint(Status)
+| where TimeGenerated >= ago(1h) and TimeGenerated <= now()
+| extend Uri=tolower(Uri), UA=tolower(UA);
+Web
+| summarize Events=count() by bin(TimeGenerated, 5m)
+| order by TimeGenerated asc

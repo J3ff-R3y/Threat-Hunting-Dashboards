@@ -1,0 +1,5 @@
+DeviceProcessEvents
+| where Timestamp >= ago(1h)
+| where FileName in~ ("w3wp.exe","dotnet.exe","nginx","nginx.exe","apache2","httpd") or InitiatingProcessFileName in~ ("w3wp.exe","dotnet.exe","nginx","nginx.exe","apache2","httpd")
+| summarize Events=count(), Devices=dcount(DeviceId)
+| extend Coverage=iff(Events > 0,"WEB-RELATED PROCESS DATA FOUND","NO MATCHING PROCESS DATA")

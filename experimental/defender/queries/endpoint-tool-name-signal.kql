@@ -1,0 +1,5 @@
+DeviceProcessEvents
+| where Timestamp >= ago(1h)
+| where tolower(FileName) has_any ("artex","art3x","a4tex","antifox","scopeweaver","cyberstrikeai","hexstrike")
+| project Timestamp, DeviceId, DeviceName, FileName, InitiatingProcessFileName, SHA1, ReportId
+| top 100 by Timestamp desc

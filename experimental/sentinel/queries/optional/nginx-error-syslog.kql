@@ -1,0 +1,6 @@
+Syslog
+| where TimeGenerated >= ago(1h)
+| where ProcessName in~ ("nginx","nginx-plus")
+| where SeverityLevel in~ ("err","crit","alert","emerg") or SyslogMessage has_any ("segmentation fault","upstream timed out")
+| summarize Events=count() by Computer, SeverityLevel
+| order by Events desc

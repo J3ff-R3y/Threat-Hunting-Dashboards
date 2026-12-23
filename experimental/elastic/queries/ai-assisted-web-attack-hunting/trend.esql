@@ -1,0 +1,7 @@
+SET unmapped_fields = "nullify";
+FROM logs-*.access-*
+| WHERE event.dataset IN ("iis.access", "nginx.access", "apache.access")
+| WHERE @timestamp >= NOW() - 1 hour AND @timestamp <= NOW()
+| STATS events = COUNT(*) BY t = DATE_TRUNC(5 minutes, @timestamp)
+| SORT t ASC
+| LIMIT 10000

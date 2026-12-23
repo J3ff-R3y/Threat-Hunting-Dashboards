@@ -1,0 +1,262 @@
+{
+  "title": "Web Server Threat Hunting — v1 experimental",
+  "description": "Quick Start. Candidate access datasets only. Zero matches is not proof of safety. Validate source and field coverage; all client addresses are apparent clients. Optional endpoint and NGINX/.NET queries are separate.",
+  "time_range": {
+    "from": "now-1h",
+    "to": "now",
+    "mode": "relative"
+  },
+  "panels": [
+    {
+      "id": "coverage",
+      "grid": {
+        "x": 0,
+        "y": 0,
+        "w": 48,
+        "h": 15
+      },
+      "type": "vis",
+      "config": {
+        "title": "Candidate web datasets",
+        "type": "data_table",
+        "data_source": {
+          "type": "esql",
+          "query": "SET unmapped_fields = \"nullify\";\nFROM logs-*.access-*\n| WHERE event.dataset IN (\"iis.access\", \"nginx.access\", \"apache.access\")\n| WHERE @timestamp >= ?_tstart AND @timestamp <= ?_tend\n| STATS events = COUNT(*) BY dataset = event.dataset\n| SORT events DESC"
+        },
+        "metrics": [
+          {
+            "column": "events"
+          }
+        ],
+        "rows": [
+          {
+            "column": "dataset"
+          }
+        ]
+      }
+    },
+    {
+      "id": "volume",
+      "grid": {
+        "x": 0,
+        "y": 15,
+        "w": 48,
+        "h": 10
+      },
+      "type": "vis",
+      "config": {
+        "title": "Web events",
+        "type": "metric",
+        "data_source": {
+          "type": "esql",
+          "query": "SET unmapped_fields = \"nullify\";\nFROM logs-*.access-*\n| WHERE event.dataset IN (\"iis.access\", \"nginx.access\", \"apache.access\")\n| WHERE @timestamp >= ?_tstart AND @timestamp <= ?_tend\n| STATS events = COUNT(*)"
+        },
+        "metrics": [
+          {
+            "type": "primary",
+            "column": "events"
+          }
+        ]
+      }
+    },
+    {
+      "id": "fields",
+      "grid": {
+        "x": 0,
+        "y": 25,
+        "w": 48,
+        "h": 15
+      },
+      "type": "vis",
+      "config": {
+        "title": "Field coverage",
+        "type": "data_table",
+        "data_source": {
+          "type": "esql",
+          "query": "SET unmapped_fields = \"nullify\";\nFROM logs-*.access-*\n| WHERE event.dataset IN (\"iis.access\", \"nginx.access\", \"apache.access\")\n| WHERE @timestamp >= ?_tstart AND @timestamp <= ?_tend\n| EVAL path = COALESCE(TO_STRING(url.path), \"\"), uri = TO_LOWER(COALESCE(TO_STRING(url.original), CONCAT(path, \"?\", COALESCE(TO_STRING(url.query), \"\")))), ua = TO_LOWER(COALESCE(TO_STRING(user_agent.original), \"\")), status = TO_LONG(http.response.status_code), client = TO_IP(source.ip)\n| STATS events = COUNT(*), with_client = COUNT(client), with_path = COUNT(*) WHERE path != \"\", with_ua = COUNT(*) WHERE ua != \"\", with_status = COUNT(status)"
+        },
+        "metrics": [
+          {
+            "column": "events"
+          },
+          {
+            "column": "with_client"
+          },
+          {
+            "column": "with_path"
+          },
+          {
+            "column": "with_ua"
+          },
+          {
+            "column": "with_status"
+          }
+        ]
+      }
+    },
+    {
+      "id": "trend",
+      "grid": {
+        "x": 0,
+        "y": 40,
+        "w": 48,
+        "h": 15
+      },
+      "type": "vis",
+      "config": {
+        "title": "Web requests over time",
+        "type": "xy",
+        "layers": [
+          {
+            "type": "line",
+            "data_source": {
+              "type": "esql",
+              "query": "SET unmapped_fields = \"nullify\";\nFROM logs-*.access-*\n| WHERE event.dataset IN (\"iis.access\", \"nginx.access\", \"apache.access\")\n| WHERE @timestamp >= ?_tstart AND @timestamp <= ?_tend\n| STATS events = COUNT(*) BY t = DATE_TRUNC(5 minutes, @timestamp)\n| SORT t ASC\n| LIMIT 10000"
+            },
+            "x": {
+              "column": "t"
+            },
+            "y": [
+              {
+                "column": "events"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "status",
+      "grid": {
+        "x": 0,
+        "y": 55,
+        "w": 48,
+        "h": 15
+      },
+      "type": "vis",
+      "config": {
+        "title": "HTTP response codes",
+        "type": "data_table",
+        "data_source": {
+          "type": "esql",
+          "query": "SET unmapped_fields = \"nullify\";\nFROM logs-*.access-*\n| WHERE event.dataset IN (\"iis.access\", \"nginx.access\", \"apache.access\")\n| WHERE @timestamp >= ?_tstart AND @timestamp <= ?_tend\n| STATS events = COUNT(*) BY status = http.response.status_code\n| SORT events DESC\n| LIMIT 50"
+        },
+        "metrics": [
+          {
+            "column": "events"
+          }
+        ],
+        "rows": [
+          {
+            "column": "status"
+          }
+        ]
+      }
+    },
+    {
+      "id": "uri_score",
+      "grid": {
+        "x": 0,
+        "y": 70,
+        "w": 48,
+        "h": 15
+      },
+      "type": "vis",
+      "config": {
+        "title": "Suspicious URI pattern triage",
+        "type": "data_table",
+        "data_source": {
+          "type": "esql",
+          "query": "SET unmapped_fields = \"nullify\";\nFROM logs-*.access-*\n| WHERE event.dataset IN (\"iis.access\", \"nginx.access\", \"apache.access\")\n| WHERE @timestamp >= ?_tstart AND @timestamp <= ?_tend\n| EVAL path = COALESCE(TO_STRING(url.path), \"\"), uri = TO_LOWER(COALESCE(TO_STRING(url.original), CONCAT(path, \"?\", COALESCE(TO_STRING(url.query), \"\")))), ua = TO_LOWER(COALESCE(TO_STRING(user_agent.original), \"\")), status = TO_LONG(http.response.status_code), client = TO_IP(source.ip)\n| EVAL score = CASE(uri LIKE \"*../*\" OR uri LIKE \"*%2e%2e*\", 3, 0) + CASE(uri LIKE \"*%5c*\" OR uri LIKE \"*%252e*\", 2, 0) + CASE(uri LIKE \"*winsxs*\" OR uri LIKE \"*web.config*\", 3, 0) + CASE(LENGTH(uri) > 400, 1, 0)\n| WHERE score >= 3\n| STATS requests = COUNT(*), success = COUNT(*) WHERE status >= 200 AND status < 300, max_score = MAX(score) BY client, server = host.name, path\n| SORT max_score DESC, requests DESC\n| LIMIT 100"
+        },
+        "metrics": [
+          {
+            "column": "requests"
+          },
+          {
+            "column": "success"
+          },
+          {
+            "column": "max_score"
+          }
+        ],
+        "rows": [
+          {
+            "column": "client"
+          },
+          {
+            "column": "server"
+          },
+          {
+            "column": "path"
+          }
+        ]
+      }
+    },
+    {
+      "id": "errors",
+      "grid": {
+        "x": 0,
+        "y": 85,
+        "w": 48,
+        "h": 15
+      },
+      "type": "vis",
+      "config": {
+        "title": "Clients with repeated HTTP errors",
+        "type": "data_table",
+        "data_source": {
+          "type": "esql",
+          "query": "SET unmapped_fields = \"nullify\";\nFROM logs-*.access-*\n| WHERE event.dataset IN (\"iis.access\", \"nginx.access\", \"apache.access\")\n| WHERE @timestamp >= ?_tstart AND @timestamp <= ?_tend\n| EVAL path = COALESCE(TO_STRING(url.path), \"\"), uri = TO_LOWER(COALESCE(TO_STRING(url.original), CONCAT(path, \"?\", COALESCE(TO_STRING(url.query), \"\")))), ua = TO_LOWER(COALESCE(TO_STRING(user_agent.original), \"\")), status = TO_LONG(http.response.status_code), client = TO_IP(source.ip)\n| WHERE client IS NOT NULL AND status >= 400\n| STATS errors = COUNT(*), paths = COUNT_DISTINCT(path) BY client, server = host.name\n| WHERE errors >= 20\n| SORT errors DESC\n| LIMIT 100"
+        },
+        "metrics": [
+          {
+            "column": "errors"
+          },
+          {
+            "column": "paths"
+          }
+        ],
+        "rows": [
+          {
+            "column": "client"
+          },
+          {
+            "column": "server"
+          }
+        ]
+      }
+    },
+    {
+      "id": "suspect_trend",
+      "grid": {
+        "x": 0,
+        "y": 100,
+        "w": 48,
+        "h": 15
+      },
+      "type": "vis",
+      "config": {
+        "title": "URI heuristic matches over time",
+        "type": "xy",
+        "layers": [
+          {
+            "type": "line",
+            "data_source": {
+              "type": "esql",
+              "query": "SET unmapped_fields = \"nullify\";\nFROM logs-*.access-*\n| WHERE event.dataset IN (\"iis.access\", \"nginx.access\", \"apache.access\")\n| WHERE @timestamp >= ?_tstart AND @timestamp <= ?_tend\n| EVAL path = COALESCE(TO_STRING(url.path), \"\"), uri = TO_LOWER(COALESCE(TO_STRING(url.original), CONCAT(path, \"?\", COALESCE(TO_STRING(url.query), \"\")))), ua = TO_LOWER(COALESCE(TO_STRING(user_agent.original), \"\")), status = TO_LONG(http.response.status_code), client = TO_IP(source.ip)\n| EVAL score = CASE(uri LIKE \"*../*\" OR uri LIKE \"*%2e%2e*\", 3, 0) + CASE(uri LIKE \"*%5c*\" OR uri LIKE \"*%252e*\", 2, 0) + CASE(uri LIKE \"*winsxs*\" OR uri LIKE \"*web.config*\", 3, 0) + CASE(LENGTH(uri) > 400, 1, 0)\n| WHERE score >= 3\n| STATS events = COUNT(*) BY t = DATE_TRUNC(5 minutes, @timestamp)\n| SORT t ASC\n| LIMIT 10000"
+            },
+            "x": {
+              "column": "t"
+            },
+            "y": [
+              {
+                "column": "events"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

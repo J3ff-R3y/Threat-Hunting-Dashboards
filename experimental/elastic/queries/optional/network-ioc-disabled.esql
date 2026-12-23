@@ -1,0 +1,5 @@
+FROM logs-endpoint.events.network-*
+| WHERE @timestamp >= NOW() - 1 hour
+| WHERE false AND destination.ip == TO_IP("192.0.2.1")
+| STATS events = COUNT(*) BY host.name, destination.ip
+| SORT events DESC

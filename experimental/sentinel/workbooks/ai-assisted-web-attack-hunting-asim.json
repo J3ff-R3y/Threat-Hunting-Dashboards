@@ -1,0 +1,207 @@
+{
+  "version": "Notebook/1.0",
+  "items": [
+    {
+      "type": 1,
+      "content": {
+        "json": "# AI-Assisted Web Attack Hunting — ARTEX and Other Tools — v1 experimental (ASIM)\nValidate candidate source and parsed field coverage before interpreting matches. Heuristics are triage, not attribution. Optional sources are separate."
+      },
+      "name": "intro"
+    },
+    {
+      "type": 9,
+      "content": {
+        "version": "KqlParameterItem/1.0",
+        "parameters": [
+          {
+            "id": "1ce74be2-84e0-5014-8b96-cfc7cc7c841e",
+            "version": "KqlParameterItem/1.0",
+            "name": "TimeRange",
+            "label": "Time range",
+            "type": 4,
+            "isRequired": true,
+            "value": {
+              "durationMs": 3600000
+            },
+            "typeSettings": {
+              "selectableValues": [
+                {
+                  "durationMs": 1800000
+                },
+                {
+                  "durationMs": 3600000
+                },
+                {
+                  "durationMs": 14400000
+                },
+                {
+                  "durationMs": 86400000
+                }
+              ],
+              "allowCustom": true
+            }
+          }
+        ],
+        "style": "pills",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces"
+      },
+      "name": "time-range"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "let Web = _Im_WebSession\n| where EventType == \"WebServerSession\"\n| project TimeGenerated, Dataset=strcat(tostring(EventVendor), \"/\", tostring(EventProduct)), Server=tostring(column_ifexists(\"DstHostname\", \"\")), Client=tostring(SrcIpAddr), Path=tostring(split(tostring(Url), \"?\")[0]), Uri=tostring(Url), UA=tostring(column_ifexists(\"HttpUserAgent\", \"\")), Status=toint(EventResultDetails)\n| extend Uri=tolower(Uri), UA=tolower(UA);\nWeb\n| summarize Events=count() by Dataset\n| order by Events desc",
+        "size": 0,
+        "title": "Candidate access sources",
+        "timeContext": {
+          "durationMs": 0
+        },
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "visualization": "table"
+      },
+      "name": "coverage"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "let Web = _Im_WebSession\n| where EventType == \"WebServerSession\"\n| project TimeGenerated, Dataset=strcat(tostring(EventVendor), \"/\", tostring(EventProduct)), Server=tostring(column_ifexists(\"DstHostname\", \"\")), Client=tostring(SrcIpAddr), Path=tostring(split(tostring(Url), \"?\")[0]), Uri=tostring(Url), UA=tostring(column_ifexists(\"HttpUserAgent\", \"\")), Status=toint(EventResultDetails)\n| extend Uri=tolower(Uri), UA=tolower(UA);\nWeb\n| summarize Events=count()\n| extend Coverage=iff(Events > 0, \"DATA FOUND\", \"NO DATA\")",
+        "size": 0,
+        "title": "Telemetry availability",
+        "timeContext": {
+          "durationMs": 0
+        },
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "visualization": "table"
+      },
+      "name": "volume"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "let Web = _Im_WebSession\n| where EventType == \"WebServerSession\"\n| project TimeGenerated, Dataset=strcat(tostring(EventVendor), \"/\", tostring(EventProduct)), Server=tostring(column_ifexists(\"DstHostname\", \"\")), Client=tostring(SrcIpAddr), Path=tostring(split(tostring(Url), \"?\")[0]), Uri=tostring(Url), UA=tostring(column_ifexists(\"HttpUserAgent\", \"\")), Status=toint(EventResultDetails)\n| extend Uri=tolower(Uri), UA=tolower(UA);\nWeb\n| summarize Events=count(), WithClient=countif(isnotempty(Client) and Client != \"-\"), WithPath=countif(isnotempty(Path) and Path != \"-\"), WithUA=countif(isnotempty(UA) and UA != \"-\"), WithStatus=countif(isnotnull(Status))",
+        "size": 0,
+        "title": "Field coverage",
+        "timeContext": {
+          "durationMs": 0
+        },
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "visualization": "table"
+      },
+      "name": "field_coverage"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "let Web = _Im_WebSession\n| where EventType == \"WebServerSession\"\n| project TimeGenerated, Dataset=strcat(tostring(EventVendor), \"/\", tostring(EventProduct)), Server=tostring(column_ifexists(\"DstHostname\", \"\")), Client=tostring(SrcIpAddr), Path=tostring(split(tostring(Url), \"?\")[0]), Uri=tostring(Url), UA=tostring(column_ifexists(\"HttpUserAgent\", \"\")), Status=toint(EventResultDetails)\n| extend Uri=tolower(Uri), UA=tolower(UA);\nWeb\n| summarize Events=count() by bin(TimeGenerated, 5m)\n| order by TimeGenerated asc",
+        "size": 0,
+        "title": "Web requests over time",
+        "timeContext": {
+          "durationMs": 0
+        },
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "visualization": "timechart"
+      },
+      "name": "trend"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "let Web = _Im_WebSession\n| where EventType == \"WebServerSession\"\n| project TimeGenerated, Dataset=strcat(tostring(EventVendor), \"/\", tostring(EventProduct)), Server=tostring(column_ifexists(\"DstHostname\", \"\")), Client=tostring(SrcIpAddr), Path=tostring(split(tostring(Url), \"?\")[0]), Uri=tostring(Url), UA=tostring(column_ifexists(\"HttpUserAgent\", \"\")), Status=toint(EventResultDetails)\n| extend Uri=tolower(Uri), UA=tolower(UA);\nWeb\n| extend Strength=case(UA contains \"artex\" or UA contains \"art3x\" or UA contains \"a4tex\" or UA contains \"antifox\" or UA contains \"scopeweaver\" or UA contains \"cyberstrikeai\" or UA contains \"hexstrike\", \"high\", Uri contains \"artex\" or Uri contains \"art3x\" or Uri contains \"a4tex\" or Uri contains \"antifox\" or Uri contains \"scopeweaver\" or Uri contains \"cyberstrikeai\" or Uri contains \"hexstrike\", \"medium\", UA contains \"norma/0.4\", \"low\", \"none\")\n| where Strength != \"none\"\n| summarize Requests=count(), ClientSet=make_set_if(Client, isnotempty(Client) and Client != \"-\", 100000), Matching2xx=countif(Status between (200 .. 299)) by Strength\n| extend Clients=array_length(ClientSet)\n| project-away ClientSet\n| order by Requests desc",
+        "size": 0,
+        "title": "Fingerprint requests by strength",
+        "timeContext": {
+          "durationMs": 0
+        },
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "visualization": "table"
+      },
+      "name": "fingerprints"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "let Web = _Im_WebSession\n| where EventType == \"WebServerSession\"\n| project TimeGenerated, Dataset=strcat(tostring(EventVendor), \"/\", tostring(EventProduct)), Server=tostring(column_ifexists(\"DstHostname\", \"\")), Client=tostring(SrcIpAddr), Path=tostring(split(tostring(Url), \"?\")[0]), Uri=tostring(Url), UA=tostring(column_ifexists(\"HttpUserAgent\", \"\")), Status=toint(EventResultDetails)\n| extend Uri=tolower(Uri), UA=tolower(UA);\nWeb\n| extend Strength=case(UA contains \"artex\" or UA contains \"art3x\" or UA contains \"a4tex\" or UA contains \"antifox\" or UA contains \"scopeweaver\" or UA contains \"cyberstrikeai\" or UA contains \"hexstrike\", \"high\", Uri contains \"artex\" or Uri contains \"art3x\" or Uri contains \"a4tex\" or Uri contains \"antifox\" or Uri contains \"scopeweaver\" or Uri contains \"cyberstrikeai\" or Uri contains \"hexstrike\", \"medium\", UA contains \"norma/0.4\", \"low\", \"none\")\n| where Strength in (\"high\",\"medium\") and isnotempty(Client) and Client != \"-\"\n| summarize Requests=count(), Matching2xx=countif(Status between (200 .. 299)) by Client, Strength\n| top 100 by Requests desc",
+        "size": 0,
+        "title": "Clients with medium/high fingerprint signals",
+        "timeContext": {
+          "durationMs": 0
+        },
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "visualization": "table"
+      },
+      "name": "fingerprint_clients"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "let Web = _Im_WebSession\n| where EventType == \"WebServerSession\"\n| project TimeGenerated, Dataset=strcat(tostring(EventVendor), \"/\", tostring(EventProduct)), Server=tostring(column_ifexists(\"DstHostname\", \"\")), Client=tostring(SrcIpAddr), Path=tostring(split(tostring(Url), \"?\")[0]), Uri=tostring(Url), UA=tostring(column_ifexists(\"HttpUserAgent\", \"\")), Status=toint(EventResultDetails)\n| extend Uri=tolower(Uri), UA=tolower(UA);\nWeb\n| where isnotempty(Client) and Client != \"-\" and isnotempty(Path) and Path != \"-\"\n| summarize Requests=count(), Paths=dcount(Path), ErrorPathSet=make_set_if(Path, Status between (400 .. 499), 10000), AuthErrors=countif(Status in (401,403,429) and (tolower(Path) contains \"login\" or tolower(Path) contains \"logon\" or tolower(Path) contains \"signin\" or tolower(Path) contains \"sign_in\" or tolower(Path) contains \"auth\" or tolower(Path) contains \"token\" or tolower(Path) contains \"session\")), AgentSet=make_set_if(UA, isnotempty(UA) and UA != \"-\", 10000) by Client, Minute=bin(TimeGenerated, 1m)\n| extend ErrorPaths=array_length(ErrorPathSet), Agents=array_length(AgentSet)\n| project-away ErrorPathSet, AgentSet\n| where ErrorPaths >= 50 or AuthErrors >= 20 or (Requests >= 120 and Paths >= 60) or (Requests >= 60 and Agents >= 4)\n| top 100 by Requests desc",
+        "size": 0,
+        "title": "High-rate client minutes",
+        "timeContext": {
+          "durationMs": 0
+        },
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "visualization": "table"
+      },
+      "name": "behavior"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "let Web = _Im_WebSession\n| where EventType == \"WebServerSession\"\n| project TimeGenerated, Dataset=strcat(tostring(EventVendor), \"/\", tostring(EventProduct)), Server=tostring(column_ifexists(\"DstHostname\", \"\")), Client=tostring(SrcIpAddr), Path=tostring(split(tostring(Url), \"?\")[0]), Uri=tostring(Url), UA=tostring(column_ifexists(\"HttpUserAgent\", \"\")), Status=toint(EventResultDetails)\n| extend Uri=tolower(Uri), UA=tolower(UA);\nWeb\n| where isnotempty(Client) and Client != \"-\" and isnotempty(Path) and Path != \"-\"\n| summarize Requests=count(), Paths=dcount(Path), ErrorPathSet=make_set_if(Path, Status between (400 .. 499), 10000), AuthErrors=countif(Status in (401,403,429) and (tolower(Path) contains \"login\" or tolower(Path) contains \"logon\" or tolower(Path) contains \"signin\" or tolower(Path) contains \"sign_in\" or tolower(Path) contains \"auth\" or tolower(Path) contains \"token\" or tolower(Path) contains \"session\")), AgentSet=make_set_if(UA, isnotempty(UA) and UA != \"-\", 10000) by Client, Minute=bin(TimeGenerated, 1m)\n| extend ErrorPaths=array_length(ErrorPathSet), Agents=array_length(AgentSet)\n| project-away ErrorPathSet, AgentSet\n| where ErrorPaths >= 50 or AuthErrors >= 20 or (Requests >= 120 and Paths >= 60) or (Requests >= 60 and Agents >= 4)\n| summarize Clients=dcount(Client)",
+        "size": 0,
+        "title": "Distinct clients matching rate heuristic",
+        "timeContext": {
+          "durationMs": 0
+        },
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "visualization": "table"
+      },
+      "name": "behavior_clients"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "let Web = _Im_WebSession\n| where EventType == \"WebServerSession\"\n| project TimeGenerated, Dataset=strcat(tostring(EventVendor), \"/\", tostring(EventProduct)), Server=tostring(column_ifexists(\"DstHostname\", \"\")), Client=tostring(SrcIpAddr), Path=tostring(split(tostring(Url), \"?\")[0]), Uri=tostring(Url), UA=tostring(column_ifexists(\"HttpUserAgent\", \"\")), Status=toint(EventResultDetails)\n| extend Uri=tolower(Uri), UA=tolower(UA);\nWeb\n| extend Strength=case(UA contains \"artex\" or UA contains \"art3x\" or UA contains \"a4tex\" or UA contains \"antifox\" or UA contains \"scopeweaver\" or UA contains \"cyberstrikeai\" or UA contains \"hexstrike\", \"high\", Uri contains \"artex\" or Uri contains \"art3x\" or Uri contains \"a4tex\" or Uri contains \"antifox\" or Uri contains \"scopeweaver\" or Uri contains \"cyberstrikeai\" or Uri contains \"hexstrike\", \"medium\", UA contains \"norma/0.4\", \"low\", \"none\")\n| where Strength in (\"high\",\"medium\")\n| summarize Events=count() by bin(TimeGenerated, 5m)\n| order by TimeGenerated asc",
+        "size": 0,
+        "title": "Fingerprint signal trend",
+        "timeContext": {
+          "durationMs": 0
+        },
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "visualization": "timechart"
+      },
+      "name": "fingerprint_trend"
+    }
+  ],
+  "styleSettings": {},
+  "$schema": "https://github.com/Microsoft/Application-Insights-Workbooks/blob/master/schema/workbook.json"
+}

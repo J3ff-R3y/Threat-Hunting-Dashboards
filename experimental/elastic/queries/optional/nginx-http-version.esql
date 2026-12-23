@@ -1,0 +1,7 @@
+SET unmapped_fields = "nullify";
+FROM logs-*.access-*
+| WHERE event.dataset IN ("iis.access", "nginx.access", "apache.access")
+| WHERE @timestamp >= NOW() - 1 hour AND @timestamp <= NOW()
+| WHERE event.dataset == "nginx.access"
+| STATS requests = COUNT(*) BY version = http.version
+| SORT requests DESC

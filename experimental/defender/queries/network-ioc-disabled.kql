@@ -1,0 +1,6 @@
+let IOCs=datatable(IP:string, Enabled:bool)["192.0.2.1",false];
+DeviceNetworkEvents
+| where Timestamp >= ago(1h)
+| where RemoteIP in (IOCs | where Enabled | project IP)
+| project Timestamp, DeviceId, DeviceName, RemoteIP, RemotePort, ActionType, InitiatingProcessFileName, ReportId
+| top 100 by Timestamp desc

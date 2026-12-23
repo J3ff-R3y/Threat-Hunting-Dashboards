@@ -1,0 +1,9 @@
+SET unmapped_fields = "nullify";
+FROM logs-*.access-*
+| WHERE event.dataset IN ("iis.access", "nginx.access", "apache.access")
+| WHERE @timestamp >= NOW() - 1 hour AND @timestamp <= NOW()
+| EVAL path = COALESCE(TO_STRING(url.path), ""), uri = TO_LOWER(COALESCE(TO_STRING(url.original), CONCAT(path, "?", COALESCE(TO_STRING(url.query), "")))), ua = TO_LOWER(COALESCE(TO_STRING(user_agent.original), "")), status = TO_LONG(http.response.status_code), client = TO_IP(source.ip)
+| WHERE client IS NOT NULL AND path != ""
+| STATS requests = COUNT(*), paths = COUNT_DISTINCT(path), error_paths = COUNT_DISTINCT(path) WHERE status >= 400 AND status < 500, auth_errors = COUNT(*) WHERE status IN (401,403,429) AND (TO_LOWER(path) LIKE "*login*" OR TO_LOWER(path) LIKE "*logon*" OR TO_LOWER(path) LIKE "*signin*" OR TO_LOWER(path) LIKE "*sign_in*" OR TO_LOWER(path) LIKE "*auth*" OR TO_LOWER(path) LIKE "*token*" OR TO_LOWER(path) LIKE "*session*"), agents = COUNT_DISTINCT(ua) WHERE ua != "" BY client, minute = DATE_TRUNC(1 minute, @timestamp)
+| WHERE error_paths >= 50 OR auth_errors >= 20 OR (requests >= 120 AND paths >= 60) OR (requests >= 60 AND agents >= 4)
+| STATS clients = COUNT_DISTINCT(client)

@@ -1,0 +1,9 @@
+let Web = W3CIISLog
+| project TimeGenerated, Dataset="iis.access", Server=tostring(Computer), Client=tostring(cIP), Path=tostring(csUriStem), Uri=strcat(tostring(csUriStem), "?", tostring(csUriQuery)), UA=tostring(csUserAgent), Status=toint(scStatus)
+| where TimeGenerated >= ago(1h) and TimeGenerated <= now()
+| extend Uri=tolower(Uri), UA=tolower(UA);
+Web
+| extend Score = iff(Uri contains "../" or Uri contains "%2e%2e", 3, 0) + iff(Uri contains "%5c" or Uri contains "%252e", 2, 0) + iff(Uri contains "winsxs" or Uri contains "web.config", 3, 0) + iff(strlen(Uri) > 400, 1, 0)
+| where Score >= 3
+| summarize Requests=count(), Matching2xx=countif(Status between (200 .. 299)), MaxScore=max(Score) by Client, Server, Path
+| top 100 by MaxScore desc

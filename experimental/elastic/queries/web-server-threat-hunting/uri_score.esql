@@ -1,0 +1,10 @@
+SET unmapped_fields = "nullify";
+FROM logs-*.access-*
+| WHERE event.dataset IN ("iis.access", "nginx.access", "apache.access")
+| WHERE @timestamp >= NOW() - 1 hour AND @timestamp <= NOW()
+| EVAL path = COALESCE(TO_STRING(url.path), ""), uri = TO_LOWER(COALESCE(TO_STRING(url.original), CONCAT(path, "?", COALESCE(TO_STRING(url.query), "")))), ua = TO_LOWER(COALESCE(TO_STRING(user_agent.original), "")), status = TO_LONG(http.response.status_code), client = TO_IP(source.ip)
+| EVAL score = CASE(uri LIKE "*../*" OR uri LIKE "*%2e%2e*", 3, 0) + CASE(uri LIKE "*%5c*" OR uri LIKE "*%252e*", 2, 0) + CASE(uri LIKE "*winsxs*" OR uri LIKE "*web.config*", 3, 0) + CASE(LENGTH(uri) > 400, 1, 0)
+| WHERE score >= 3
+| STATS requests = COUNT(*), success = COUNT(*) WHERE status >= 200 AND status < 300, max_score = MAX(score) BY client, server = host.name, path
+| SORT max_score DESC, requests DESC
+| LIMIT 100

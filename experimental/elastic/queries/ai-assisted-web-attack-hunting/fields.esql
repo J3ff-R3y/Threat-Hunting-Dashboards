@@ -1,0 +1,6 @@
+SET unmapped_fields = "nullify";
+FROM logs-*.access-*
+| WHERE event.dataset IN ("iis.access", "nginx.access", "apache.access")
+| WHERE @timestamp >= NOW() - 1 hour AND @timestamp <= NOW()
+| EVAL path = COALESCE(TO_STRING(url.path), ""), uri = TO_LOWER(COALESCE(TO_STRING(url.original), CONCAT(path, "?", COALESCE(TO_STRING(url.query), "")))), ua = TO_LOWER(COALESCE(TO_STRING(user_agent.original), "")), status = TO_LONG(http.response.status_code), client = TO_IP(source.ip)
+| STATS events = COUNT(*), with_client = COUNT(client), with_path = COUNT(*) WHERE path != "", with_ua = COUNT(*) WHERE ua != "", with_status = COUNT(status)

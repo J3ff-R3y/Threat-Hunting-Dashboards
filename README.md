@@ -7,6 +7,23 @@ Two reusable defensive hunting views for **Splunk Dashboard Studio** (Enterprise
 | [`dashboards/web-server-threat-hunting.json`](dashboards/web-server-threat-hunting.json) | IIS/.NET request indicators, response-code chronology, clients and hosts, optional WAF/network analysis, independent IIS child processes and optional request-to-process correlation, NGINX protocol/error/version inventory, and IIS field coverage. |
 | [`dashboards/ai-assisted-web-attack-hunting.json`](dashboards/ai-assisted-web-attack-hunting.json) | ARTEX-like and other tool fingerprints, high-rate behavior, client drilldown, optional network IOC matching, Sysmon file-name heuristics, and telemetry coverage. |
 
+## Platform status (v1)
+
+**Splunk is the tested reference implementation.** Both dashboards have been smoke-tested in a real Splunk environment by the maintainer; results and field mappings still require local verification. This is not a certification or a production readiness guarantee.
+
+The additional platforms are **experimental and untested on their native engines**. Only offline structural checks have been performed. Query compilation, dashboard/workbook rendering, field mappings and detection effectiveness have not been verified in Elastic, Sentinel or Defender.
+
+| Platform | Location | Validation status |
+| --- | --- | --- |
+| Splunk Dashboard Studio | [dashboards/](dashboards/) | Maintainer smoke-tested in Splunk |
+| Elastic / Kibana | [experimental/elastic/](experimental/elastic/) | Experimental — not runtime-tested |
+| Microsoft Sentinel | [experimental/sentinel/](experimental/sentinel/) | Experimental — not runtime-tested |
+| Microsoft Defender XDR | [experimental/defender/](experimental/defender/) | Experimental — not runtime-tested (endpoint hunting queries, not a full HTTP access dashboard) |
+
+See the [multi-platform overview](experimental/README.md) and [runtime acceptance checklist](experimental/TEST-PLAN.md). Community testing and sanitized feedback are welcome. Never publish environment-specific data or populated IOC/asset lists. All experimental examples are disabled by default where applicable.
+
+The original Splunk Quick Start and file paths below remain unchanged.
+
 ## Quick Start
 
 1. In a suitable Splunk app, create a **Dashboard Studio** dashboard with an absolute layout (not a Classic Dashboard).

@@ -1,0 +1,295 @@
+{
+  "title": "AI-Assisted Web Attack Hunting — ARTEX and Other Tools — v1 experimental",
+  "description": "Quick Start. Candidate access datasets only. Zero matches is not proof of safety. Validate source and field coverage; all client addresses are apparent clients. Optional endpoint and NGINX/.NET queries are separate.",
+  "time_range": {
+    "from": "now-1h",
+    "to": "now",
+    "mode": "relative"
+  },
+  "panels": [
+    {
+      "id": "coverage",
+      "grid": {
+        "x": 0,
+        "y": 0,
+        "w": 48,
+        "h": 15
+      },
+      "type": "vis",
+      "config": {
+        "title": "Candidate web datasets",
+        "type": "data_table",
+        "data_source": {
+          "type": "esql",
+          "query": "SET unmapped_fields = \"nullify\";\nFROM logs-*.access-*\n| WHERE event.dataset IN (\"iis.access\", \"nginx.access\", \"apache.access\")\n| WHERE @timestamp >= ?_tstart AND @timestamp <= ?_tend\n| STATS events = COUNT(*) BY dataset = event.dataset\n| SORT events DESC"
+        },
+        "metrics": [
+          {
+            "column": "events"
+          }
+        ],
+        "rows": [
+          {
+            "column": "dataset"
+          }
+        ]
+      }
+    },
+    {
+      "id": "volume",
+      "grid": {
+        "x": 0,
+        "y": 15,
+        "w": 48,
+        "h": 10
+      },
+      "type": "vis",
+      "config": {
+        "title": "Web events",
+        "type": "metric",
+        "data_source": {
+          "type": "esql",
+          "query": "SET unmapped_fields = \"nullify\";\nFROM logs-*.access-*\n| WHERE event.dataset IN (\"iis.access\", \"nginx.access\", \"apache.access\")\n| WHERE @timestamp >= ?_tstart AND @timestamp <= ?_tend\n| STATS events = COUNT(*)"
+        },
+        "metrics": [
+          {
+            "type": "primary",
+            "column": "events"
+          }
+        ]
+      }
+    },
+    {
+      "id": "fields",
+      "grid": {
+        "x": 0,
+        "y": 25,
+        "w": 48,
+        "h": 15
+      },
+      "type": "vis",
+      "config": {
+        "title": "Field coverage",
+        "type": "data_table",
+        "data_source": {
+          "type": "esql",
+          "query": "SET unmapped_fields = \"nullify\";\nFROM logs-*.access-*\n| WHERE event.dataset IN (\"iis.access\", \"nginx.access\", \"apache.access\")\n| WHERE @timestamp >= ?_tstart AND @timestamp <= ?_tend\n| EVAL path = COALESCE(TO_STRING(url.path), \"\"), uri = TO_LOWER(COALESCE(TO_STRING(url.original), CONCAT(path, \"?\", COALESCE(TO_STRING(url.query), \"\")))), ua = TO_LOWER(COALESCE(TO_STRING(user_agent.original), \"\")), status = TO_LONG(http.response.status_code), client = TO_IP(source.ip)\n| STATS events = COUNT(*), with_client = COUNT(client), with_path = COUNT(*) WHERE path != \"\", with_ua = COUNT(*) WHERE ua != \"\", with_status = COUNT(status)"
+        },
+        "metrics": [
+          {
+            "column": "events"
+          },
+          {
+            "column": "with_client"
+          },
+          {
+            "column": "with_path"
+          },
+          {
+            "column": "with_ua"
+          },
+          {
+            "column": "with_status"
+          }
+        ]
+      }
+    },
+    {
+      "id": "trend",
+      "grid": {
+        "x": 0,
+        "y": 40,
+        "w": 48,
+        "h": 15
+      },
+      "type": "vis",
+      "config": {
+        "title": "Web requests over time",
+        "type": "xy",
+        "layers": [
+          {
+            "type": "line",
+            "data_source": {
+              "type": "esql",
+              "query": "SET unmapped_fields = \"nullify\";\nFROM logs-*.access-*\n| WHERE event.dataset IN (\"iis.access\", \"nginx.access\", \"apache.access\")\n| WHERE @timestamp >= ?_tstart AND @timestamp <= ?_tend\n| STATS events = COUNT(*) BY t = DATE_TRUNC(5 minutes, @timestamp)\n| SORT t ASC\n| LIMIT 10000"
+            },
+            "x": {
+              "column": "t"
+            },
+            "y": [
+              {
+                "column": "events"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "fingerprints",
+      "grid": {
+        "x": 0,
+        "y": 55,
+        "w": 48,
+        "h": 15
+      },
+      "type": "vis",
+      "config": {
+        "title": "Fingerprint requests by strength",
+        "type": "data_table",
+        "data_source": {
+          "type": "esql",
+          "query": "SET unmapped_fields = \"nullify\";\nFROM logs-*.access-*\n| WHERE event.dataset IN (\"iis.access\", \"nginx.access\", \"apache.access\")\n| WHERE @timestamp >= ?_tstart AND @timestamp <= ?_tend\n| EVAL path = COALESCE(TO_STRING(url.path), \"\"), uri = TO_LOWER(COALESCE(TO_STRING(url.original), CONCAT(path, \"?\", COALESCE(TO_STRING(url.query), \"\")))), ua = TO_LOWER(COALESCE(TO_STRING(user_agent.original), \"\")), status = TO_LONG(http.response.status_code), client = TO_IP(source.ip)\n| EVAL strength = CASE(ua LIKE \"*artex*\" OR ua LIKE \"*art3x*\" OR ua LIKE \"*a4tex*\" OR ua LIKE \"*antifox*\" OR ua LIKE \"*scopeweaver*\" OR ua LIKE \"*cyberstrikeai*\" OR ua LIKE \"*hexstrike*\", \"high\", uri LIKE \"*artex*\" OR uri LIKE \"*art3x*\" OR uri LIKE \"*a4tex*\" OR uri LIKE \"*antifox*\" OR uri LIKE \"*scopeweaver*\" OR uri LIKE \"*cyberstrikeai*\" OR uri LIKE \"*hexstrike*\", \"medium\", ua LIKE \"*norma/0.4*\", \"low\", \"none\")\n| WHERE strength != \"none\"\n| STATS requests = COUNT(*), clients = COUNT_DISTINCT(client), success = COUNT(*) WHERE status >= 200 AND status < 300 BY strength\n| SORT requests DESC"
+        },
+        "metrics": [
+          {
+            "column": "requests"
+          },
+          {
+            "column": "clients"
+          },
+          {
+            "column": "success"
+          }
+        ],
+        "rows": [
+          {
+            "column": "strength"
+          }
+        ]
+      }
+    },
+    {
+      "id": "fingerprint_clients",
+      "grid": {
+        "x": 0,
+        "y": 70,
+        "w": 48,
+        "h": 15
+      },
+      "type": "vis",
+      "config": {
+        "title": "Clients with medium/high fingerprint signals",
+        "type": "data_table",
+        "data_source": {
+          "type": "esql",
+          "query": "SET unmapped_fields = \"nullify\";\nFROM logs-*.access-*\n| WHERE event.dataset IN (\"iis.access\", \"nginx.access\", \"apache.access\")\n| WHERE @timestamp >= ?_tstart AND @timestamp <= ?_tend\n| EVAL path = COALESCE(TO_STRING(url.path), \"\"), uri = TO_LOWER(COALESCE(TO_STRING(url.original), CONCAT(path, \"?\", COALESCE(TO_STRING(url.query), \"\")))), ua = TO_LOWER(COALESCE(TO_STRING(user_agent.original), \"\")), status = TO_LONG(http.response.status_code), client = TO_IP(source.ip)\n| EVAL strength = CASE(ua LIKE \"*artex*\" OR ua LIKE \"*art3x*\" OR ua LIKE \"*a4tex*\" OR ua LIKE \"*antifox*\" OR ua LIKE \"*scopeweaver*\" OR ua LIKE \"*cyberstrikeai*\" OR ua LIKE \"*hexstrike*\", \"high\", uri LIKE \"*artex*\" OR uri LIKE \"*art3x*\" OR uri LIKE \"*a4tex*\" OR uri LIKE \"*antifox*\" OR uri LIKE \"*scopeweaver*\" OR uri LIKE \"*cyberstrikeai*\" OR uri LIKE \"*hexstrike*\", \"medium\", ua LIKE \"*norma/0.4*\", \"low\", \"none\")\n| WHERE strength IN (\"high\",\"medium\") AND client IS NOT NULL\n| STATS requests = COUNT(*), success = COUNT(*) WHERE status >= 200 AND status < 300 BY client, strength\n| SORT requests DESC\n| LIMIT 100"
+        },
+        "metrics": [
+          {
+            "column": "requests"
+          },
+          {
+            "column": "success"
+          }
+        ],
+        "rows": [
+          {
+            "column": "client"
+          },
+          {
+            "column": "strength"
+          }
+        ]
+      }
+    },
+    {
+      "id": "behavior",
+      "grid": {
+        "x": 0,
+        "y": 85,
+        "w": 48,
+        "h": 15
+      },
+      "type": "vis",
+      "config": {
+        "title": "High-rate client minutes",
+        "type": "data_table",
+        "data_source": {
+          "type": "esql",
+          "query": "SET unmapped_fields = \"nullify\";\nFROM logs-*.access-*\n| WHERE event.dataset IN (\"iis.access\", \"nginx.access\", \"apache.access\")\n| WHERE @timestamp >= ?_tstart AND @timestamp <= ?_tend\n| EVAL path = COALESCE(TO_STRING(url.path), \"\"), uri = TO_LOWER(COALESCE(TO_STRING(url.original), CONCAT(path, \"?\", COALESCE(TO_STRING(url.query), \"\")))), ua = TO_LOWER(COALESCE(TO_STRING(user_agent.original), \"\")), status = TO_LONG(http.response.status_code), client = TO_IP(source.ip)\n| WHERE client IS NOT NULL AND path != \"\"\n| STATS requests = COUNT(*), paths = COUNT_DISTINCT(path), error_paths = COUNT_DISTINCT(path) WHERE status >= 400 AND status < 500, auth_errors = COUNT(*) WHERE status IN (401,403,429) AND (TO_LOWER(path) LIKE \"*login*\" OR TO_LOWER(path) LIKE \"*logon*\" OR TO_LOWER(path) LIKE \"*signin*\" OR TO_LOWER(path) LIKE \"*sign_in*\" OR TO_LOWER(path) LIKE \"*auth*\" OR TO_LOWER(path) LIKE \"*token*\" OR TO_LOWER(path) LIKE \"*session*\"), agents = COUNT_DISTINCT(ua) WHERE ua != \"\" BY client, minute = DATE_TRUNC(1 minute, @timestamp)\n| WHERE error_paths >= 50 OR auth_errors >= 20 OR (requests >= 120 AND paths >= 60) OR (requests >= 60 AND agents >= 4)\n| SORT requests DESC\n| LIMIT 100"
+        },
+        "metrics": [
+          {
+            "column": "requests"
+          },
+          {
+            "column": "paths"
+          },
+          {
+            "column": "error_paths"
+          },
+          {
+            "column": "auth_errors"
+          },
+          {
+            "column": "agents"
+          }
+        ],
+        "rows": [
+          {
+            "column": "client"
+          },
+          {
+            "column": "minute"
+          }
+        ]
+      }
+    },
+    {
+      "id": "behavior_clients",
+      "grid": {
+        "x": 0,
+        "y": 100,
+        "w": 48,
+        "h": 10
+      },
+      "type": "vis",
+      "config": {
+        "title": "Distinct clients matching rate heuristic",
+        "type": "metric",
+        "data_source": {
+          "type": "esql",
+          "query": "SET unmapped_fields = \"nullify\";\nFROM logs-*.access-*\n| WHERE event.dataset IN (\"iis.access\", \"nginx.access\", \"apache.access\")\n| WHERE @timestamp >= ?_tstart AND @timestamp <= ?_tend\n| EVAL path = COALESCE(TO_STRING(url.path), \"\"), uri = TO_LOWER(COALESCE(TO_STRING(url.original), CONCAT(path, \"?\", COALESCE(TO_STRING(url.query), \"\")))), ua = TO_LOWER(COALESCE(TO_STRING(user_agent.original), \"\")), status = TO_LONG(http.response.status_code), client = TO_IP(source.ip)\n| WHERE client IS NOT NULL AND path != \"\"\n| STATS requests = COUNT(*), paths = COUNT_DISTINCT(path), error_paths = COUNT_DISTINCT(path) WHERE status >= 400 AND status < 500, auth_errors = COUNT(*) WHERE status IN (401,403,429) AND (TO_LOWER(path) LIKE \"*login*\" OR TO_LOWER(path) LIKE \"*logon*\" OR TO_LOWER(path) LIKE \"*signin*\" OR TO_LOWER(path) LIKE \"*sign_in*\" OR TO_LOWER(path) LIKE \"*auth*\" OR TO_LOWER(path) LIKE \"*token*\" OR TO_LOWER(path) LIKE \"*session*\"), agents = COUNT_DISTINCT(ua) WHERE ua != \"\" BY client, minute = DATE_TRUNC(1 minute, @timestamp)\n| WHERE error_paths >= 50 OR auth_errors >= 20 OR (requests >= 120 AND paths >= 60) OR (requests >= 60 AND agents >= 4)\n| STATS clients = COUNT_DISTINCT(client)"
+        },
+        "metrics": [
+          {
+            "type": "primary",
+            "column": "clients"
+          }
+        ]
+      }
+    },
+    {
+      "id": "fingerprint_trend",
+      "grid": {
+        "x": 0,
+        "y": 110,
+        "w": 48,
+        "h": 15
+      },
+      "type": "vis",
+      "config": {
+        "title": "Fingerprint signal trend",
+        "type": "xy",
+        "layers": [
+          {
+            "type": "line",
+            "data_source": {
+              "type": "esql",
+              "query": "SET unmapped_fields = \"nullify\";\nFROM logs-*.access-*\n| WHERE event.dataset IN (\"iis.access\", \"nginx.access\", \"apache.access\")\n| WHERE @timestamp >= ?_tstart AND @timestamp <= ?_tend\n| EVAL path = COALESCE(TO_STRING(url.path), \"\"), uri = TO_LOWER(COALESCE(TO_STRING(url.original), CONCAT(path, \"?\", COALESCE(TO_STRING(url.query), \"\")))), ua = TO_LOWER(COALESCE(TO_STRING(user_agent.original), \"\")), status = TO_LONG(http.response.status_code), client = TO_IP(source.ip)\n| EVAL strength = CASE(ua LIKE \"*artex*\" OR ua LIKE \"*art3x*\" OR ua LIKE \"*a4tex*\" OR ua LIKE \"*antifox*\" OR ua LIKE \"*scopeweaver*\" OR ua LIKE \"*cyberstrikeai*\" OR ua LIKE \"*hexstrike*\", \"high\", uri LIKE \"*artex*\" OR uri LIKE \"*art3x*\" OR uri LIKE \"*a4tex*\" OR uri LIKE \"*antifox*\" OR uri LIKE \"*scopeweaver*\" OR uri LIKE \"*cyberstrikeai*\" OR uri LIKE \"*hexstrike*\", \"medium\", ua LIKE \"*norma/0.4*\", \"low\", \"none\")\n| WHERE strength IN (\"high\",\"medium\")\n| STATS events = COUNT(*) BY t = DATE_TRUNC(5 minutes, @timestamp)\n| SORT t ASC\n| LIMIT 10000"
+            },
+            "x": {
+              "column": "t"
+            },
+            "y": [
+              {
+                "column": "events"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

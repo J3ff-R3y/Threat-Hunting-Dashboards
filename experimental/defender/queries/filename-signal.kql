@@ -1,0 +1,6 @@
+DeviceFileEvents
+| where Timestamp >= ago(1h)
+| where ActionType in ("FileCreated","FileModified","FileRenamed")
+| where FileName matches regex @"(?i)^i[0-9]{1,4}_[a-z0-9_-]+[.][a-z0-9]+$"
+| project Timestamp, DeviceId, DeviceName, FileName, ActionType, InitiatingProcessFileName, ReportId
+| top 100 by Timestamp desc

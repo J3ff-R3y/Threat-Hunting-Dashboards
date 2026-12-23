@@ -1,0 +1,7 @@
+FROM logs-nginx.error-*
+| WHERE @timestamp >= NOW() - 1 hour
+| EVAL msg = TO_LOWER(TO_STRING(message))
+| WHERE msg LIKE "*crit*" OR msg LIKE "*emerg*" OR msg LIKE "*segmentation fault*" OR msg LIKE "*upstream timed out*"
+| STATS events = COUNT(*) BY host.name
+| SORT events DESC
+| LIMIT 100

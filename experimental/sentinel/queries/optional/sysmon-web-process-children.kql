@@ -1,0 +1,7 @@
+WindowsEvent
+| where TimeGenerated >= ago(1h) and Provider =~ "Microsoft-Windows-Sysmon" and EventID == 1
+| extend Parent=tolower(tostring(EventData.ParentImage)), Child=tolower(tostring(EventData.Image))
+| where Parent matches regex @"(w3wp|dotnet|nginx|httpd)[.]exe$"
+| where Child matches regex @"(cmd|powershell|pwsh|curl|python)[.]exe$"
+| summarize Events=count() by Computer, Parent, Child
+| order by Events desc

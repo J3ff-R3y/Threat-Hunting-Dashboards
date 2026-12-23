@@ -1,0 +1,5 @@
+Event
+| where TimeGenerated >= ago(1h) and EventLog =~ "Application"
+| where Source in~ (".NET Runtime", "ASP.NET 4.0.30319.0", "Application Error", "IIS-W3SVC-WP")
+| summarize Events=count() by Computer, Source, EventID
+| order by Events desc

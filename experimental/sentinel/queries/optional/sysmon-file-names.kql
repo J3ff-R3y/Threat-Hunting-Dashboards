@@ -1,0 +1,6 @@
+WindowsEvent
+| where TimeGenerated >= ago(1h) and Provider =~ "Microsoft-Windows-Sysmon" and EventID == 11
+| extend FileName=tostring(EventData.TargetFilename)
+| where FileName matches regex @"(?i)i[0-9]{1,4}_[a-z0-9_-]+[.][a-z0-9]+$"
+| summarize Events=count() by Computer
+| order by Events desc

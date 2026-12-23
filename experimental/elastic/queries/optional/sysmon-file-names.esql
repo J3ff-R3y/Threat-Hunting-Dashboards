@@ -1,0 +1,7 @@
+FROM logs-windows.sysmon_operational-*
+| WHERE @timestamp >= NOW() - 1 hour AND event.code == "11"
+| EVAL filename = TO_LOWER(winlog.event_data.TargetFilename)
+| WHERE filename RLIKE ".*i[0-9]{1,4}_[a-z0-9_-]+[.][a-z0-9]+"
+| STATS events = COUNT(*) BY host.name
+| SORT events DESC
+| LIMIT 100

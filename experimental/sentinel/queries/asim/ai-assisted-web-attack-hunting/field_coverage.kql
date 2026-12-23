@@ -1,0 +1,7 @@
+let Web = _Im_WebSession
+| where EventType == "WebServerSession"
+| project TimeGenerated, Dataset=strcat(tostring(EventVendor), "/", tostring(EventProduct)), Server=tostring(column_ifexists("DstHostname", "")), Client=tostring(SrcIpAddr), Path=tostring(split(tostring(Url), "?")[0]), Uri=tostring(Url), UA=tostring(column_ifexists("HttpUserAgent", "")), Status=toint(EventResultDetails)
+| where TimeGenerated >= ago(1h) and TimeGenerated <= now()
+| extend Uri=tolower(Uri), UA=tolower(UA);
+Web
+| summarize Events=count(), WithClient=countif(isnotempty(Client) and Client != "-"), WithPath=countif(isnotempty(Path) and Path != "-"), WithUA=countif(isnotempty(UA) and UA != "-"), WithStatus=countif(isnotnull(Status))

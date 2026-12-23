@@ -1,0 +1,11 @@
+let Web = WebAccess_CL
+| project TimeGenerated, Dataset=tostring(Dataset), Server=tostring(Server), Client=tostring(Client), Path=tostring(Path), Uri=tostring(Uri), UA=tostring(UserAgent), Status=toint(Status)
+| where TimeGenerated >= ago(1h) and TimeGenerated <= now()
+| extend Uri=tolower(Uri), UA=tolower(UA);
+Web
+| where isnotempty(Client) and Client != "-" and isnotempty(Path) and Path != "-"
+| summarize Requests=count(), Paths=dcount(Path), ErrorPathSet=make_set_if(Path, Status between (400 .. 499), 10000), AuthErrors=countif(Status in (401,403,429) and (tolower(Path) contains "login" or tolower(Path) contains "logon" or tolower(Path) contains "signin" or tolower(Path) contains "sign_in" or tolower(Path) contains "auth" or tolower(Path) contains "token" or tolower(Path) contains "session")), AgentSet=make_set_if(UA, isnotempty(UA) and UA != "-", 10000) by Client, Minute=bin(TimeGenerated, 1m)
+| extend ErrorPaths=array_length(ErrorPathSet), Agents=array_length(AgentSet)
+| project-away ErrorPathSet, AgentSet
+| where ErrorPaths >= 50 or AuthErrors >= 20 or (Requests >= 120 and Paths >= 60) or (Requests >= 60 and Agents >= 4)
+| top 100 by Requests desc

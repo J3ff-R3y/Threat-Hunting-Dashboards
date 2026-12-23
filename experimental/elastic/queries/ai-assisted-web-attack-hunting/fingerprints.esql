@@ -1,0 +1,9 @@
+SET unmapped_fields = "nullify";
+FROM logs-*.access-*
+| WHERE event.dataset IN ("iis.access", "nginx.access", "apache.access")
+| WHERE @timestamp >= NOW() - 1 hour AND @timestamp <= NOW()
+| EVAL path = COALESCE(TO_STRING(url.path), ""), uri = TO_LOWER(COALESCE(TO_STRING(url.original), CONCAT(path, "?", COALESCE(TO_STRING(url.query), "")))), ua = TO_LOWER(COALESCE(TO_STRING(user_agent.original), "")), status = TO_LONG(http.response.status_code), client = TO_IP(source.ip)
+| EVAL strength = CASE(ua LIKE "*artex*" OR ua LIKE "*art3x*" OR ua LIKE "*a4tex*" OR ua LIKE "*antifox*" OR ua LIKE "*scopeweaver*" OR ua LIKE "*cyberstrikeai*" OR ua LIKE "*hexstrike*", "high", uri LIKE "*artex*" OR uri LIKE "*art3x*" OR uri LIKE "*a4tex*" OR uri LIKE "*antifox*" OR uri LIKE "*scopeweaver*" OR uri LIKE "*cyberstrikeai*" OR uri LIKE "*hexstrike*", "medium", ua LIKE "*norma/0.4*", "low", "none")
+| WHERE strength != "none"
+| STATS requests = COUNT(*), clients = COUNT_DISTINCT(client), success = COUNT(*) WHERE status >= 200 AND status < 300 BY strength
+| SORT requests DESC

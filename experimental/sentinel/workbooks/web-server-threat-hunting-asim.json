@@ -1,0 +1,190 @@
+{
+  "version": "Notebook/1.0",
+  "items": [
+    {
+      "type": 1,
+      "content": {
+        "json": "# Web Server Threat Hunting — v1 experimental (ASIM)\nValidate candidate source and parsed field coverage before interpreting matches. Heuristics are triage, not attribution. Optional sources are separate."
+      },
+      "name": "intro"
+    },
+    {
+      "type": 9,
+      "content": {
+        "version": "KqlParameterItem/1.0",
+        "parameters": [
+          {
+            "id": "1ce74be2-84e0-5014-8b96-cfc7cc7c841e",
+            "version": "KqlParameterItem/1.0",
+            "name": "TimeRange",
+            "label": "Time range",
+            "type": 4,
+            "isRequired": true,
+            "value": {
+              "durationMs": 3600000
+            },
+            "typeSettings": {
+              "selectableValues": [
+                {
+                  "durationMs": 1800000
+                },
+                {
+                  "durationMs": 3600000
+                },
+                {
+                  "durationMs": 14400000
+                },
+                {
+                  "durationMs": 86400000
+                }
+              ],
+              "allowCustom": true
+            }
+          }
+        ],
+        "style": "pills",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces"
+      },
+      "name": "time-range"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "let Web = _Im_WebSession\n| where EventType == \"WebServerSession\"\n| project TimeGenerated, Dataset=strcat(tostring(EventVendor), \"/\", tostring(EventProduct)), Server=tostring(column_ifexists(\"DstHostname\", \"\")), Client=tostring(SrcIpAddr), Path=tostring(split(tostring(Url), \"?\")[0]), Uri=tostring(Url), UA=tostring(column_ifexists(\"HttpUserAgent\", \"\")), Status=toint(EventResultDetails)\n| extend Uri=tolower(Uri), UA=tolower(UA);\nWeb\n| summarize Events=count() by Dataset\n| order by Events desc",
+        "size": 0,
+        "title": "Candidate access sources",
+        "timeContext": {
+          "durationMs": 0
+        },
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "visualization": "table"
+      },
+      "name": "coverage"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "let Web = _Im_WebSession\n| where EventType == \"WebServerSession\"\n| project TimeGenerated, Dataset=strcat(tostring(EventVendor), \"/\", tostring(EventProduct)), Server=tostring(column_ifexists(\"DstHostname\", \"\")), Client=tostring(SrcIpAddr), Path=tostring(split(tostring(Url), \"?\")[0]), Uri=tostring(Url), UA=tostring(column_ifexists(\"HttpUserAgent\", \"\")), Status=toint(EventResultDetails)\n| extend Uri=tolower(Uri), UA=tolower(UA);\nWeb\n| summarize Events=count()\n| extend Coverage=iff(Events > 0, \"DATA FOUND\", \"NO DATA\")",
+        "size": 0,
+        "title": "Telemetry availability",
+        "timeContext": {
+          "durationMs": 0
+        },
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "visualization": "table"
+      },
+      "name": "volume"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "let Web = _Im_WebSession\n| where EventType == \"WebServerSession\"\n| project TimeGenerated, Dataset=strcat(tostring(EventVendor), \"/\", tostring(EventProduct)), Server=tostring(column_ifexists(\"DstHostname\", \"\")), Client=tostring(SrcIpAddr), Path=tostring(split(tostring(Url), \"?\")[0]), Uri=tostring(Url), UA=tostring(column_ifexists(\"HttpUserAgent\", \"\")), Status=toint(EventResultDetails)\n| extend Uri=tolower(Uri), UA=tolower(UA);\nWeb\n| summarize Events=count(), WithClient=countif(isnotempty(Client) and Client != \"-\"), WithPath=countif(isnotempty(Path) and Path != \"-\"), WithUA=countif(isnotempty(UA) and UA != \"-\"), WithStatus=countif(isnotnull(Status))",
+        "size": 0,
+        "title": "Field coverage",
+        "timeContext": {
+          "durationMs": 0
+        },
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "visualization": "table"
+      },
+      "name": "field_coverage"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "let Web = _Im_WebSession\n| where EventType == \"WebServerSession\"\n| project TimeGenerated, Dataset=strcat(tostring(EventVendor), \"/\", tostring(EventProduct)), Server=tostring(column_ifexists(\"DstHostname\", \"\")), Client=tostring(SrcIpAddr), Path=tostring(split(tostring(Url), \"?\")[0]), Uri=tostring(Url), UA=tostring(column_ifexists(\"HttpUserAgent\", \"\")), Status=toint(EventResultDetails)\n| extend Uri=tolower(Uri), UA=tolower(UA);\nWeb\n| summarize Events=count() by bin(TimeGenerated, 5m)\n| order by TimeGenerated asc",
+        "size": 0,
+        "title": "Web requests over time",
+        "timeContext": {
+          "durationMs": 0
+        },
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "visualization": "timechart"
+      },
+      "name": "trend"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "let Web = _Im_WebSession\n| where EventType == \"WebServerSession\"\n| project TimeGenerated, Dataset=strcat(tostring(EventVendor), \"/\", tostring(EventProduct)), Server=tostring(column_ifexists(\"DstHostname\", \"\")), Client=tostring(SrcIpAddr), Path=tostring(split(tostring(Url), \"?\")[0]), Uri=tostring(Url), UA=tostring(column_ifexists(\"HttpUserAgent\", \"\")), Status=toint(EventResultDetails)\n| extend Uri=tolower(Uri), UA=tolower(UA);\nWeb\n| summarize Events=count() by Status\n| order by Events desc",
+        "size": 0,
+        "title": "HTTP response codes",
+        "timeContext": {
+          "durationMs": 0
+        },
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "visualization": "table"
+      },
+      "name": "status"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "let Web = _Im_WebSession\n| where EventType == \"WebServerSession\"\n| project TimeGenerated, Dataset=strcat(tostring(EventVendor), \"/\", tostring(EventProduct)), Server=tostring(column_ifexists(\"DstHostname\", \"\")), Client=tostring(SrcIpAddr), Path=tostring(split(tostring(Url), \"?\")[0]), Uri=tostring(Url), UA=tostring(column_ifexists(\"HttpUserAgent\", \"\")), Status=toint(EventResultDetails)\n| extend Uri=tolower(Uri), UA=tolower(UA);\nWeb\n| extend Score = iff(Uri contains \"../\" or Uri contains \"%2e%2e\", 3, 0) + iff(Uri contains \"%5c\" or Uri contains \"%252e\", 2, 0) + iff(Uri contains \"winsxs\" or Uri contains \"web.config\", 3, 0) + iff(strlen(Uri) > 400, 1, 0)\n| where Score >= 3\n| summarize Requests=count(), Matching2xx=countif(Status between (200 .. 299)), MaxScore=max(Score) by Client, Server, Path\n| top 100 by MaxScore desc",
+        "size": 0,
+        "title": "Suspicious URI pattern triage",
+        "timeContext": {
+          "durationMs": 0
+        },
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "visualization": "table"
+      },
+      "name": "uri_score"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "let Web = _Im_WebSession\n| where EventType == \"WebServerSession\"\n| project TimeGenerated, Dataset=strcat(tostring(EventVendor), \"/\", tostring(EventProduct)), Server=tostring(column_ifexists(\"DstHostname\", \"\")), Client=tostring(SrcIpAddr), Path=tostring(split(tostring(Url), \"?\")[0]), Uri=tostring(Url), UA=tostring(column_ifexists(\"HttpUserAgent\", \"\")), Status=toint(EventResultDetails)\n| extend Uri=tolower(Uri), UA=tolower(UA);\nWeb\n| where isnotempty(Client) and Client != \"-\" and Status >= 400\n| summarize Errors=count(), Paths=dcount(Path) by Client, Server\n| where Errors >= 20\n| top 100 by Errors desc",
+        "size": 0,
+        "title": "Clients with repeated HTTP errors",
+        "timeContext": {
+          "durationMs": 0
+        },
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "visualization": "table"
+      },
+      "name": "errors"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "let Web = _Im_WebSession\n| where EventType == \"WebServerSession\"\n| project TimeGenerated, Dataset=strcat(tostring(EventVendor), \"/\", tostring(EventProduct)), Server=tostring(column_ifexists(\"DstHostname\", \"\")), Client=tostring(SrcIpAddr), Path=tostring(split(tostring(Url), \"?\")[0]), Uri=tostring(Url), UA=tostring(column_ifexists(\"HttpUserAgent\", \"\")), Status=toint(EventResultDetails)\n| extend Uri=tolower(Uri), UA=tolower(UA);\nWeb\n| extend Score = iff(Uri contains \"../\" or Uri contains \"%2e%2e\", 3, 0) + iff(Uri contains \"%5c\" or Uri contains \"%252e\", 2, 0) + iff(Uri contains \"winsxs\" or Uri contains \"web.config\", 3, 0) + iff(strlen(Uri) > 400, 1, 0)\n| where Score >= 3\n| summarize Events=count() by bin(TimeGenerated, 5m)\n| order by TimeGenerated asc",
+        "size": 0,
+        "title": "URI heuristic matches over time",
+        "timeContext": {
+          "durationMs": 0
+        },
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "visualization": "timechart"
+      },
+      "name": "suspect_trend"
+    }
+  ],
+  "styleSettings": {},
+  "$schema": "https://github.com/Microsoft/Application-Insights-Workbooks/blob/master/schema/workbook.json"
+}

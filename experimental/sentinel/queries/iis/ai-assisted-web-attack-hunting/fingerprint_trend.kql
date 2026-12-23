@@ -1,0 +1,9 @@
+let Web = W3CIISLog
+| project TimeGenerated, Dataset="iis.access", Server=tostring(Computer), Client=tostring(cIP), Path=tostring(csUriStem), Uri=strcat(tostring(csUriStem), "?", tostring(csUriQuery)), UA=tostring(csUserAgent), Status=toint(scStatus)
+| where TimeGenerated >= ago(1h) and TimeGenerated <= now()
+| extend Uri=tolower(Uri), UA=tolower(UA);
+Web
+| extend Strength=case(UA contains "artex" or UA contains "art3x" or UA contains "a4tex" or UA contains "antifox" or UA contains "scopeweaver" or UA contains "cyberstrikeai" or UA contains "hexstrike", "high", Uri contains "artex" or Uri contains "art3x" or Uri contains "a4tex" or Uri contains "antifox" or Uri contains "scopeweaver" or Uri contains "cyberstrikeai" or Uri contains "hexstrike", "medium", UA contains "norma/0.4", "low", "none")
+| where Strength in ("high","medium")
+| summarize Events=count() by bin(TimeGenerated, 5m)
+| order by TimeGenerated asc

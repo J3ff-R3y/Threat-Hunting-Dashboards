@@ -1,0 +1,6 @@
+let IOCs=datatable(IP:string, Enabled:bool)["192.0.2.1",false];
+CommonSecurityLog
+| where TimeGenerated >= ago(1h)
+| where DestinationIP in (IOCs | where Enabled | project IP)
+| summarize Events=count() by DeviceVendor, DeviceProduct, DestinationIP
+| order by Events desc

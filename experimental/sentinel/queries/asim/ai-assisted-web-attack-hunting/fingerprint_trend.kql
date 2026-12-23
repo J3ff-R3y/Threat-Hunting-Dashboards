@@ -1,0 +1,10 @@
+let Web = _Im_WebSession
+| where EventType == "WebServerSession"
+| project TimeGenerated, Dataset=strcat(tostring(EventVendor), "/", tostring(EventProduct)), Server=tostring(column_ifexists("DstHostname", "")), Client=tostring(SrcIpAddr), Path=tostring(split(tostring(Url), "?")[0]), Uri=tostring(Url), UA=tostring(column_ifexists("HttpUserAgent", "")), Status=toint(EventResultDetails)
+| where TimeGenerated >= ago(1h) and TimeGenerated <= now()
+| extend Uri=tolower(Uri), UA=tolower(UA);
+Web
+| extend Strength=case(UA contains "artex" or UA contains "art3x" or UA contains "a4tex" or UA contains "antifox" or UA contains "scopeweaver" or UA contains "cyberstrikeai" or UA contains "hexstrike", "high", Uri contains "artex" or Uri contains "art3x" or Uri contains "a4tex" or Uri contains "antifox" or Uri contains "scopeweaver" or Uri contains "cyberstrikeai" or Uri contains "hexstrike", "medium", UA contains "norma/0.4", "low", "none")
+| where Strength in ("high","medium")
+| summarize Events=count() by bin(TimeGenerated, 5m)
+| order by TimeGenerated asc

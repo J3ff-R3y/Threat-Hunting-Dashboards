@@ -1,0 +1,6 @@
+let Web = W3CIISLog
+| project TimeGenerated, Dataset="iis.access", Server=tostring(Computer), Client=tostring(cIP), Path=tostring(csUriStem), Uri=strcat(tostring(csUriStem), "?", tostring(csUriQuery)), UA=tostring(csUserAgent), Status=toint(scStatus)
+| where TimeGenerated >= ago(1h) and TimeGenerated <= now()
+| extend Uri=tolower(Uri), UA=tolower(UA);
+Web
+| summarize Events=count(), WithClient=countif(isnotempty(Client) and Client != "-"), WithPath=countif(isnotempty(Path) and Path != "-"), WithUA=countif(isnotempty(UA) and UA != "-"), WithStatus=countif(isnotnull(Status))

@@ -1,0 +1,6 @@
+DeviceNetworkEvents
+| where Timestamp >= ago(1h)
+| where InitiatingProcessFileName in~ ("w3wp.exe","dotnet.exe","nginx","nginx.exe","httpd","apache2")
+| where isnotempty(RemoteIP)
+| summarize Events=count(), LastSeen=max(Timestamp) by DeviceName, InitiatingProcessFileName, RemoteIP, RemotePort, ActionType
+| top 100 by Events desc

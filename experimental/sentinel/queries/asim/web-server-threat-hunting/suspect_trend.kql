@@ -1,0 +1,10 @@
+let Web = _Im_WebSession
+| where EventType == "WebServerSession"
+| project TimeGenerated, Dataset=strcat(tostring(EventVendor), "/", tostring(EventProduct)), Server=tostring(column_ifexists("DstHostname", "")), Client=tostring(SrcIpAddr), Path=tostring(split(tostring(Url), "?")[0]), Uri=tostring(Url), UA=tostring(column_ifexists("HttpUserAgent", "")), Status=toint(EventResultDetails)
+| where TimeGenerated >= ago(1h) and TimeGenerated <= now()
+| extend Uri=tolower(Uri), UA=tolower(UA);
+Web
+| extend Score = iff(Uri contains "../" or Uri contains "%2e%2e", 3, 0) + iff(Uri contains "%5c" or Uri contains "%252e", 2, 0) + iff(Uri contains "winsxs" or Uri contains "web.config", 3, 0) + iff(strlen(Uri) > 400, 1, 0)
+| where Score >= 3
+| summarize Events=count() by bin(TimeGenerated, 5m)
+| order by TimeGenerated asc
