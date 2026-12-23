@@ -1,13 +1,13 @@
 {
   "title": "Web Server Threat Hunting — IIS, .NET and NGINX",
-  "description": "IIS/.NET request indicators, suspicious web-server activity, network IOC matching, optional WAF and process correlation, and NGINX protocol/error/version inventory.",
+  "description": "IIS/.NET request indicators, suspicious web-server activity, network IOC matching, optional WAF and process correlation, and NGINX protocol/error/version inventory. Quick Start uses generic sourcetype patterns across accessible indexes; narrow them for production.",
   "inputs": {
     "i_tijd": {
       "type": "input.timerange",
       "title": "Time range",
       "options": {
         "token": "global_time",
-        "defaultValue": "-24h@h,now"
+        "defaultValue": "-60m,now"
       }
     },
     "i_bron": {
@@ -15,7 +15,7 @@
       "title": "Client origin",
       "options": {
         "token": "origin_filter",
-        "defaultValue": "external",
+        "defaultValue": "*",
         "items": [
           {
             "label": "External / other",
@@ -60,70 +60,6 @@
     }
   },
   "defaults": {
-    "tokens": {
-      "default": {
-        "web_index": {
-          "value": "web"
-        },
-        "iis_sourcetype": {
-          "value": "iis"
-        },
-        "nginx_access_sourcetype": {
-          "value": "nginx:access"
-        },
-        "nginx_plus_access_sourcetype": {
-          "value": "nginx:plus:access"
-        },
-        "network_index": {
-          "value": "network"
-        },
-        "network_sourcetype": {
-          "value": "fgt_traffic"
-        },
-        "windows_index": {
-          "value": "windows"
-        },
-        "sysmon_source": {
-          "value": "*Sysmon/Operational"
-        },
-        "scanner_regex": {
-          "value": "(?!)"
-        },
-        "trust_xff": {
-          "value": "0"
-        },
-        "nginx_index": {
-          "value": "web"
-        },
-        "nginx_error_sourcetype": {
-          "value": "nginx:error"
-        },
-        "nginx_plus_error_sourcetype": {
-          "value": "nginx:plus:error"
-        },
-        "nginx_api_sourcetype": {
-          "value": "nginx:plus:api"
-        },
-        "waf_index": {
-          "value": "waf"
-        },
-        "waf_sourcetype": {
-          "value": "akamaisiem"
-        },
-        "application_sourcetype": {
-          "value": "WinEventLog"
-        },
-        "security_source": {
-          "value": "*WinEventLog:Security"
-        },
-        "minimum_score": {
-          "value": "3"
-        },
-        "egress_exclusion_regex": {
-          "value": "(?!)"
-        }
-      }
-    },
     "dataSources": {
       "ds.search": {
         "options": {
@@ -139,7 +75,7 @@
     "v_status": {
       "type": "splunk.singlevalue",
       "title": "IIS/.NET triage status",
-      "description": "Review required = suspicious HTTP 200. Signals found = other suspicious requests. No signals is not a clean bill of health.",
+      "description": "Review required = suspicious HTTP 200; signals found = other suspicious requests. No matches requires available, correctly parsed data.",
       "dataSources": {
         "primary": "ds_status"
       },
@@ -161,7 +97,7 @@
             "value": "#E07B00"
           },
           {
-            "match": "NO SIGNALS",
+            "match": "NO MATCHES",
             "value": "#667085"
           }
         ]
@@ -170,7 +106,7 @@
     "v_intro": {
       "type": "splunk.markdown",
       "options": {
-        "markdown": "# Web server threat hunting\nHunt suspicious IIS/.NET requests (including NemesIIS-like patterns), network indicators and NGINX telemetry. These are heuristics, not an exploit verdict.\n\nConfigure index/sourcetype mappings and the optional lookup files before use. No signals can mean missing data. Select the time range and client origin above; some inventory panels use fixed windows."
+        "markdown": "# Web server threat hunting — Quick Start\nSearches use generic sourcetype patterns across accessible indexes, a short initial time range and no required lookup setup. Check source discovery and field coverage; no matches are not proof of safety. For production, narrow each search to known index and sourcetype names."
       }
     },
     "v_h1": {
@@ -259,8 +195,8 @@
     },
     "v_k4": {
       "type": "splunk.singlevalue",
-      "title": "Network IOC matches",
-      "description": "Events matching enabled local indicators. Requires the IOC lookup and network logs; independent of origin filter.",
+      "title": "Network IOC matches (optional)",
+      "description": "Not configured until the optional IOC lookup search is installed.",
       "dataSources": {
         "primary": "ds_k_ioc"
       },
@@ -268,19 +204,7 @@
         "backgroundColor": "transparent",
         "trendDisplay": "off",
         "sparklineDisplay": "off",
-        "majorColor": "> majorValue | rangeValue(cfg)"
-      },
-      "context": {
-        "cfg": [
-          {
-            "to": 1,
-            "value": "#667085"
-          },
-          {
-            "from": 1,
-            "value": "#D41F1F"
-          }
-        ]
+        "majorColor": "#667085"
       }
     },
     "v_chart": {
@@ -298,7 +222,7 @@
     "v_h3": {
       "type": "splunk.markdown",
       "options": {
-        "markdown": "## 2. Affected telemetry\nLeft: hosts with suspicious HTTP 200 or 500 responses. Right: clients with both HTTP 404 and 200 on candidate paths on the same host in the selected window. This does not establish order, successful guessing or exploitation."
+        "markdown": "## 2. Affected telemetry\nLeft: hosts with suspicious HTTP 200 or 500 responses. Right: apparent clients with an earlier 404 and later 200 on candidate paths on the same host. This establishes only response chronology, not success or a common path."
       }
     },
     "v_t1": {
@@ -315,8 +239,8 @@
     },
     "v_t2": {
       "type": "splunk.table",
-      "title": "Mixed HTTP 404 and 200 responses",
-      "description": "Both response codes for the same client and host; no sequence is inferred.",
+      "title": "Suspicious HTTP 404 followed by a later HTTP 200",
+      "description": "Same host and apparent client, not necessarily the same path or successful exploitation.",
       "dataSources": {
         "primary": "ds_raden"
       },
@@ -346,13 +270,13 @@
     "v_h5": {
       "type": "splunk.markdown",
       "options": {
-        "markdown": "## 4. Network investigation\nLeft: network events from configured web server IPs to non-private destinations; rare destinations are listed first. Right: exact network IOC matches from an analyst-maintained lookup. Both lookup files must be installed and populated. Neither panel proves compromise or a permitted connection."
+        "markdown": "## 4. Optional network investigation\nThe left panel can analyze egress from locally configured web assets; the right panel can match verified local network IOCs. These are disabled until installed/configured using the optional search definitions. An event or a rare destination does not prove compromise."
       }
     },
     "v_t4": {
       "type": "splunk.table",
-      "title": "Web-server egress candidates",
-      "description": "Requires an enabled web asset lookup and network logs. Check firewall action and destination context.",
+      "title": "Web-server egress (optional)",
+      "description": "Requires configured local web assets; see README.",
       "dataSources": {
         "primary": "ds_uitgaand"
       },
@@ -363,8 +287,8 @@
     },
     "v_t5": {
       "type": "splunk.table",
-      "title": "Network events matching local IOCs",
-      "description": "Requires enabled local indicators. An empty table may mean no configured IOCs or unavailable logs.",
+      "title": "Network IOC matches (optional)",
+      "description": "Requires configured local indicators; see README.",
       "dataSources": {
         "primary": "ds_ioc"
       },
@@ -376,13 +300,13 @@
     "v_h8": {
       "type": "splunk.markdown",
       "options": {
-        "markdown": "## 6. Optional process correlation (resource intensive)\nLook for a suspicious IIS request and a selected child process of w3wp.exe on the same host within the same one-minute bucket. This is co-occurrence, not evidence of order or causality. Off by default; choose a separate window to enable. Requires normalized matching host names."
+        "markdown": "## 6. IIS child process activity and optional correlation\nFirst table: selected child processes of w3wp.exe in the chosen global time range, even without a request match. The optional second search finds a preceding candidate request on the same host within 60 seconds, across minute boundaries. It is resource intensive and off by default. Host mappings must agree across logs."
       }
     },
     "v_t7": {
       "type": "splunk.table",
-      "title": "Request and process co-occurrence",
-      "description": "Empty when off or when no matching telemetry is found. Process command lines are not displayed.",
+      "title": "Suspicious process after a candidate request",
+      "description": "Optional; same host and at most 60 seconds after a candidate request. This is not proof of causality.",
       "dataSources": {
         "primary": "ds_proces"
       },
@@ -394,13 +318,13 @@
     "v_h6": {
       "type": "splunk.markdown",
       "options": {
-        "markdown": "## 5. Suspicious request details\nUp to 50 prioritized IIS/.NET matches; request paths are shown without the query string."
+        "markdown": "## 5. Representative suspicious requests\nUp to 50 prioritized hourly groups, with the most recent request path and weighted event counts. Query strings are not displayed."
       }
     },
     "v_t6": {
       "type": "splunk.table",
-      "title": "Suspicious requests",
-      "description": "Highest-priority signals first; not a compromise verdict.",
+      "title": "Representative suspicious request groups",
+      "description": "Latest sample per hourly client/host/status/score group; Requests is the number of events in the group.",
       "dataSources": {
         "primary": "ds_details"
       },
@@ -498,14 +422,88 @@
         "count": 10,
         "wrap": true
       }
+    },
+    "v_source_heading": {
+      "type": "splunk.markdown",
+      "options": {
+        "markdown": "## Quick Start — source discovery\nCandidate source names and event volumes in the selected time window. DATA FOUND means matching indexed events exist, not that extraction or detection coverage is complete. If none are listed, adjust index/sourcetype criteria in the searches."
+      }
+    },
+    "v_coverage_status": {
+      "type": "splunk.singlevalue",
+      "title": "Web log availability",
+      "description": "Selected time range; verifies indexed candidate events, not field quality.",
+      "dataSources": {
+        "primary": "ds_coverage_status"
+      },
+      "options": {
+        "majorFontSize": 32,
+        "trendDisplay": "off",
+        "sparklineDisplay": "off",
+        "majorColor": "> majorValue | matchValue(cfg)"
+      },
+      "context": {
+        "cfg": [
+          {
+            "match": "DATA FOUND",
+            "value": "#377CA8"
+          },
+          {
+            "match": "NO WEB DATA",
+            "value": "#B85C00"
+          }
+        ]
+      }
+    },
+    "v_sources": {
+      "type": "splunk.table",
+      "title": "Candidate data sources",
+      "description": "Metadata only. Narrow searches to known indexes and exact sourcetypes for production.",
+      "dataSources": {
+        "primary": "ds_discovery"
+      },
+      "options": {
+        "count": 6,
+        "wrap": true
+      }
+    },
+    "v_children": {
+      "type": "splunk.table",
+      "title": "Suspicious w3wp.exe child processes",
+      "description": "No matching web request required. Investigate process context; known administrative tools may be legitimate.",
+      "dataSources": {
+        "primary": "ds_children"
+      },
+      "options": {
+        "count": 8,
+        "wrap": true
+      }
+    },
+    "v_quality_heading": {
+      "type": "splunk.markdown",
+      "options": {
+        "markdown": "## 10. IIS field coverage\nA 15-minute sample checks client, status and user-agent parsing. Missing rows or fields indicate a coverage gap, not absence of attacks."
+      }
+    },
+    "v_quality": {
+      "type": "splunk.table",
+      "title": "IIS log field coverage",
+      "description": "Last 15 minutes; independent of global time range.",
+      "dataSources": {
+        "primary": "ds_log_quality"
+      },
+      "options": {
+        "count": 10,
+        "wrap": true
+      }
     }
   },
   "dataSources": {
     "ds_base": {
       "type": "ds.search",
-      "name": "IIS/.NET suspicious requests",
+      "name": "IIS/.NET suspicious requests (aggregated)",
       "options": {
-        "query": "index=$web_index|s$ sourcetype=$iis_sourcetype|s$\n| rex field=_raw \"^(?<ng_peer>\\S+) .*?\\[[^\\]]+\\] \\\"(?<ng_m>[A-Z]+) (?<ng_uri>\\S+)[^\\\"]*\\\" (?<ng_st>\\d{3}) \\S+(?: \\\"[^\\\"]*\\\" \\\"(?<ng_ua>[^\\\"]*)\\\")?(?: \\\"(?<ng_xff>[^\\\"]*)\\\")?\"\n| eval status_code=tonumber(coalesce(sc_status,ng_st,status,http_status)), path=coalesce(cs_uri_stem,uri_path), uri=coalesce(ng_uri,if(isnotnull(cs_uri_stem),cs_uri_stem . if(isnull(cs_uri_query) OR cs_uri_query=\"-\",\"\",\"?\" . cs_uri_query),null()),uri,url,path), path=mvindex(split(uri,\"?\"),0)\n| eval ua=coalesce(ng_ua,cs_User_Agent,cs_User_Agent_,http_user_agent,user_agent), ua=if(ua=\"-\" OR ua=\"\",null(),ua)\n| eval xff=coalesce(x_forwarded_for,cs_X_Forwarded_For,X_Forwarded_For,http_x_forwarded_for,ng_xff), xff=if(xff=\"-\" OR xff=\"\",null(),xff)\n| eval peer=coalesce(c_ip,src_ip,clientip,remote_addr,ng_peer), client=trim(mvindex(split(if($trust_xff|s$=\"1\",coalesce(xff,peer),peer),\",\"),0))\n| eval client=replace(client,\"^(\\d+\\.\\d+\\.\\d+\\.\\d+):\\d+\\z\",\"\\1\")\n| eval origin=case(isnull(client) OR NOT (cidrmatch(\"0.0.0.0/0\",client) OR cidrmatch(\"::/0\",client)),\"unknown\",cidrmatch(\"10.0.0.0/8\",client) OR cidrmatch(\"172.16.0.0/12\",client) OR cidrmatch(\"192.168.0.0/16\",client) OR cidrmatch(\"127.0.0.0/8\",client) OR cidrmatch(\"169.254.0.0/16\",client) OR cidrmatch(\"fc00::/7\",client) OR cidrmatch(\"fe80::/10\",client) OR client=\"::1\",\"internal\",true(),\"external\")\n| eval client=coalesce(client,\"unknown\")\n| where NOT match(coalesce(client,\"\"),$scanner_regex|s$)\n| eval uri=coalesce(uri,\"\"), path=coalesce(path,\"\"), i_token=if(match(uri,\"(?i)/\\([a-z]\\([^)]*\\)\\)\") AND NOT match(uri,\"(?i)/\\(S\\([a-z0-9]{24}\\)\\)\"),1,0), i_dots=if(match(uri,\"/\\.\\.\\./\"),1,0), i_bs=if(match(uri,\"(?i)(\\\\\\\\\\.\\.\\\\\\\\|%5C\\.\\.%5C|\\.\\.\\?)\"),1,0), i_uni=if(match(uri,\"(?i)(%E2%80%(9[89CD]|A[89])|%EF%BC%(82|87)|[\\x{2018}\\x{2019}\\x{201C}\\x{201D}\\x{2028}\\x{2029}\\x{FF02}\\x{FF07}])\"),1,0), i_long=if(len(path)>259 OR match(path,\"(.)\\1{40,}\"),1,0), i_winsxs=if(match(uri,\"(?i)(aspnet_webadmin|WinSxS)\"),1,0), i_marker=if(match(uri,\"(?i)(NEMESIIS|/o_[a-z0-9]{6}\\.txt)\"),1,0)\n| eval score=i_token+i_dots+i_bs+i_uni+i_long+i_winsxs+3*i_marker\n| eval pattern=mvjoin(mvappend(if(i_token=1,\"Unusual session token\",null()),if(i_dots=1,\"Triple-dot path\",null()),if(i_bs=1,\"Backslash traversal pattern\",null()),if(i_uni=1,\"Unusual Unicode punctuation\",null()),if(i_long=1,\"Long or repetitive path\",null()),if(i_winsxs=1,\"WinSxS or ASP.NET path\",null()),if(i_marker=1,\"Campaign-like marker\",null())),\", \")\n| where score>=tonumber($minimum_score|s$)\n| eval rank=case(i_marker=1 AND status_code=200,1,status_code=200 AND score>=3,2,status_code=500 AND score>=3,3,true(),4)\n| eval assessment=case(rank=1,\"Campaign-like marker + HTTP 200\",rank=2,\"Suspicious request + HTTP 200\",rank=3,\"Suspicious request + HTTP 500\",true(),\"Other suspicious request\")\n| eval path_sample=substr(path,1,200)\n| fields _time host client origin status_code score rank assessment path_sample i_winsxs pattern"
+        "query": "index=* sourcetype=*iis*\n| rex field=_raw \"^(?<ng_peer>\\S+) .*?\\[[^\\]]+\\] \\\"(?<ng_m>[A-Z]+) (?<ng_uri>\\S+)[^\\\"]*\\\" (?<ng_st>\\d{3}) \\S+(?: \\\"[^\\\"]*\\\" \\\"(?<ng_ua>[^\\\"]*)\\\")?(?: \\\"(?<ng_xff>[^\\\"]*)\\\")?\"\n| eval status_code=tonumber(coalesce(sc_status,ng_st,status,http_status,status_code)), path=coalesce(cs_uri_stem,uri_path), uri=coalesce(ng_uri,if(isnotnull(cs_uri_stem),cs_uri_stem . if(isnull(cs_uri_query) OR cs_uri_query=\"-\",\"\",\"?\" . cs_uri_query),null()),uri,url,path), path=mvindex(split(uri,\"?\"),0)\n| eval ua=coalesce(ng_ua,cs_User_Agent,cs_User_Agent_,http_user_agent,user_agent,http_useragent), ua=if(ua=\"-\" OR ua=\"\",null(),ua)\n| eval xff=coalesce(x_forwarded_for,cs_X_Forwarded_For,X_Forwarded_For,http_x_forwarded_for,ng_xff), xff=if(xff=\"-\" OR xff=\"\",null(),xff)\n| eval trust_xff=0, peer=coalesce(c_ip,src_ip,clientip,remote_addr,ng_peer,src), client=trim(mvindex(split(if(trust_xff=1,coalesce(xff,peer),peer),\",\"),0))\n| eval client=replace(client,\"^(\\d+\\.\\d+\\.\\d+\\.\\d+):\\d+\\z\",\"\\1\")\n| eval origin=case(isnull(client) OR NOT match(client,\"^[0-9a-fA-F:.]+\\z\") OR NOT (cidrmatch(\"0.0.0.0/0\",client) OR cidrmatch(\"::/0\",client)),\"unknown\",cidrmatch(\"10.0.0.0/8\",client) OR cidrmatch(\"172.16.0.0/12\",client) OR cidrmatch(\"192.168.0.0/16\",client) OR cidrmatch(\"127.0.0.0/8\",client) OR cidrmatch(\"169.254.0.0/16\",client) OR cidrmatch(\"fc00::/7\",client) OR cidrmatch(\"fe80::/10\",client) OR client=\"::1\",\"internal\",true(),\"external\")\n| eval client=if(origin=\"unknown\",\"unknown\",lower(client))\n| where NOT match(coalesce(client,\"\"),\"(?!)\")\n| eval uri=coalesce(uri,\"\"), path=coalesce(path,\"\"), i_token=if(match(uri,\"(?i)/\\([a-z]\\([^)]*\\)\\)\") AND NOT match(uri,\"(?i)/\\(S\\([a-z0-9]{24}\\)\\)\"),1,0), i_dots=if(match(uri,\"/\\.\\.\\./\"),1,0), i_bs=if(match(uri,\"(?i)(\\\\\\\\\\.\\.\\\\\\\\|%5C\\.\\.%5C|\\.\\.\\?)\"),1,0), i_uni=if(match(uri,\"(?i)(%E2%80%(9[89CD]|A[89])|%EF%BC%(82|87)|[\\x{2018}\\x{2019}\\x{201C}\\x{201D}\\x{2028}\\x{2029}\\x{FF02}\\x{FF07}])\"),1,0), i_long=if(len(path)>259 OR match(path,\"(.)\\1{40,}\"),1,0), i_winsxs=if(match(uri,\"(?i)(aspnet_webadmin|WinSxS)\"),1,0), i_marker=if(match(uri,\"(?i)(NEMESIIS|/o_[a-z0-9]{6}\\.txt)\"),1,0)\n| eval score=i_token+i_dots+i_bs+i_uni+i_long+i_winsxs+3*i_marker\n| eval pattern=mvjoin(mvappend(if(i_token=1,\"Unusual session token\",null()),if(i_dots=1,\"Triple-dot path\",null()),if(i_bs=1,\"Backslash traversal pattern\",null()),if(i_uni=1,\"Unusual Unicode punctuation\",null()),if(i_long=1,\"Long or repetitive path\",null()),if(i_winsxs=1,\"WinSxS or ASP.NET path\",null()),if(i_marker=1,\"Campaign-like marker\",null())),\", \")\n| where score>=3\n| eval rank=case(i_marker=1 AND status_code=200,1,status_code=200 AND score>=3,2,status_code=500 AND score>=3,3,true(),4)\n| eval assessment=case(rank=1,\"Campaign-like marker + HTTP 200\",rank=2,\"Suspicious request + HTTP 200\",rank=3,\"Suspicious request + HTTP 500\",true(),\"Other suspicious request\")\n| eval path_sample=substr(path,1,200)\n| eval status_code=coalesce(status_code,-1), host=coalesce(host,\"unknown\"), path_sample=coalesce(path_sample,\"\"), pattern=coalesce(pattern,\"Other\")\n| eval bucket=floor(_time/3600)*3600\n| stats count AS event_count min(_time) AS first_seen max(_time) AS last_seen latest(path_sample) AS path_sample values(pattern) AS pattern BY bucket host client origin status_code score rank assessment i_winsxs\n| rename bucket AS _time"
       }
     },
     "ds_status": {
@@ -513,7 +511,7 @@
       "name": "Triage status",
       "options": {
         "extend": "ds_base",
-        "query": "| search origin=$origin_filter|s$\n| stats count(eval(rank<=2)) AS n count AS total | eval status=case(n>0,\"REVIEW REQUIRED\",total>0,\"SIGNALS FOUND\",true(),\"NO SIGNALS\") | table status"
+        "query": "| search origin=\"$origin_filter$\"\n| stats sum(eval(if(rank<=2,event_count,0))) AS n sum(event_count) AS total | eval status=case(n>0,\"REVIEW REQUIRED\",total>0,\"SIGNALS FOUND\",true(),\"NO MATCHES\") | table status"
       }
     },
     "ds_k_geslaagd": {
@@ -521,7 +519,7 @@
       "name": "Suspicious HTTP 200 requests",
       "options": {
         "extend": "ds_base",
-        "query": "| search origin=$origin_filter|s$\n| where rank<=2 | stats count AS n"
+        "query": "| search origin=\"$origin_filter$\"\n| where rank<=2 | stats sum(event_count) AS n | eval n=coalesce(n,0)"
       }
     },
     "ds_k_sterk": {
@@ -529,7 +527,7 @@
       "name": "Marker and HTTP 200",
       "options": {
         "extend": "ds_base",
-        "query": "| search origin=$origin_filter|s$\n| where rank=1 | stats count AS n"
+        "query": "| search origin=\"$origin_filter$\"\n| where rank=1 | stats sum(event_count) AS n | eval n=coalesce(n,0)"
       }
     },
     "ds_k_servers": {
@@ -537,15 +535,15 @@
       "name": "Hosts with suspicious HTTP 200",
       "options": {
         "extend": "ds_base",
-        "query": "| search origin=$origin_filter|s$\n| where rank<=2 | stats dc(host) AS n"
+        "query": "| search origin=\"$origin_filter$\"\n| where rank<=2 | stats dc(host) AS n"
       }
     },
     "ds_k_ioc": {
       "type": "ds.chain",
-      "name": "Network events matching an enabled IOC",
+      "name": "IOC configuration status",
       "options": {
         "extend": "ds_ioc_events",
-        "query": "| stats sum(event_count) AS n | eval n=coalesce(n,0)"
+        "query": "| eval Status=\"NOT CONFIGURED\" | table Status"
       }
     },
     "ds_tijd": {
@@ -553,7 +551,7 @@
       "name": "Request trend",
       "options": {
         "extend": "ds_base",
-        "query": "| search origin=$origin_filter|s$\n| timechart span=1h count by origin"
+        "query": "| search origin=\"$origin_filter$\"\n| timechart span=1h sum(event_count) by origin"
       }
     },
     "ds_geslaagd_server": {
@@ -561,7 +559,7 @@
       "name": "Suspicious requests by server",
       "options": {
         "extend": "ds_base",
-        "query": "| search origin=$origin_filter|s$\n| where rank<=3\n| stats count AS Requests dc(client) AS Clients values(client) AS client_list min(rank) AS rank min(_time) AS first max(_time) AS last BY host\n| eval \"Example clients\"=mvjoin(mvindex(client_list,0,4),\", \"), \"First seen\"=strftime(first,\"%Y-%m-%d %H:%M\"), \"Last seen\"=strftime(last,\"%Y-%m-%d %H:%M\"), Assessment=case(rank=1,\"Campaign-like marker + HTTP 200\",rank=2,\"Suspicious request + HTTP 200\",true(),\"Suspicious request + HTTP 500\")\n| sort rank - Requests\n| rename host AS Server\n| table Server Assessment Requests Clients \"Example clients\" \"First seen\" \"Last seen\""
+        "query": "| search origin=\"$origin_filter$\"\n| where rank<=3\n| stats sum(event_count) AS Requests dc(eval(if(origin!=\"unknown\",client,null()))) AS Clients values(client) AS client_list min(rank) AS rank min(first_seen) AS first max(last_seen) AS last BY host\n| eval \"Example clients\"=mvjoin(mvindex(client_list,0,4),\", \"), \"First seen\"=strftime(first,\"%Y-%m-%d %H:%M\"), \"Last seen\"=strftime(last,\"%Y-%m-%d %H:%M\"), Assessment=case(rank=1,\"Campaign-like marker + HTTP 200\",rank=2,\"Suspicious request + HTTP 200\",true(),\"Suspicious request + HTTP 500\")\n| sort rank - Requests | rename host AS Server | table Server Assessment Requests Clients \"Example clients\" \"First seen\" \"Last seen\""
       }
     },
     "ds_raden": {
@@ -569,7 +567,7 @@
       "name": "Mixed HTTP 404 and 200 on suspicious paths",
       "options": {
         "extend": "ds_base",
-        "query": "| search origin=$origin_filter|s$\n| where i_winsxs=1\n| stats count(eval(status_code=404)) AS HTTP_404 count(eval(status_code=200)) AS HTTP_200 min(_time) AS first max(_time) AS last BY host client\n| where HTTP_404>0 AND HTTP_200>0\n| eval \"Duration (s)\"=last-first,\"First seen\"=strftime(first,\"%Y-%m-%d %H:%M\"),\"Last seen\"=strftime(last,\"%Y-%m-%d %H:%M\")\n| sort - HTTP_200\n| rename host AS Server client AS Client\n| table Server Client HTTP_404 HTTP_200 \"Duration (s)\" \"First seen\" \"Last seen\""
+        "query": "| search origin=\"$origin_filter$\"\n| where i_winsxs=1 AND origin!=\"unknown\"\n| stats sum(eval(if(status_code=404,event_count,0))) AS HTTP_404 sum(eval(if(status_code=200,event_count,0))) AS HTTP_200 min(eval(if(status_code=404,first_seen,null()))) AS first_404 max(eval(if(status_code=200,last_seen,null()))) AS last_200 BY host client\n| where HTTP_404>0 AND HTTP_200>0 AND last_200>first_404\n| eval \"First 404\"=strftime(first_404,\"%Y-%m-%d %H:%M:%S\"),\"Later 200\"=strftime(last_200,\"%Y-%m-%d %H:%M:%S\"),\"Elapsed (s)\"=last_200-first_404\n| sort - HTTP_200 | rename host AS Server client AS Client | table Server Client HTTP_404 HTTP_200 \"First 404\" \"Later 200\" \"Elapsed (s)\""
       }
     },
     "ds_bronnen": {
@@ -577,22 +575,22 @@
       "name": "Suspicious clients",
       "options": {
         "extend": "ds_base",
-        "query": "| search origin=$origin_filter|s$\n| stats count AS Requests dc(host) AS Hosts values(host) AS host_list max(score) AS Score count(eval(status_code=200)) AS HTTP_200 count(eval(status_code=500)) AS HTTP_500 min(_time) AS first max(_time) AS last BY client origin\n| eval \"Example hosts\"=mvjoin(mvindex(host_list,0,4),\", \"), \"First seen\"=strftime(first,\"%Y-%m-%d %H:%M\"),\"Last seen\"=strftime(last,\"%Y-%m-%d %H:%M\"), Behavior=case(Hosts>=3,\"Multiple hosts\",Score>=5,\"High indicator score\",true(),\"Other suspicious requests\")\n| iplocation client\n| eval Country=coalesce(Country,\"Unknown\")\n| sort - HTTP_200 - HTTP_500 - Score - Requests\n| head 200\n| rename client AS Client origin AS Origin\n| table Client Origin Country Behavior Requests Hosts \"Example hosts\" HTTP_200 HTTP_500 Score \"First seen\" \"Last seen\""
+        "query": "| search origin=\"$origin_filter$\"\n| stats sum(event_count) AS Requests dc(host) AS Hosts values(host) AS host_list max(score) AS Score sum(eval(if(status_code=200,event_count,0))) AS HTTP_200 sum(eval(if(status_code=500,event_count,0))) AS HTTP_500 min(first_seen) AS first max(last_seen) AS last BY client origin\n| eval \"Example hosts\"=mvjoin(mvindex(host_list,0,4),\", \"), \"First seen\"=strftime(first,\"%Y-%m-%d %H:%M\"),\"Last seen\"=strftime(last,\"%Y-%m-%d %H:%M\"), Behavior=case(origin=\"unknown\",\"Unattributed requests\",Hosts>=3,\"Multiple hosts\",Score>=5,\"High indicator score\",true(),\"Other suspicious requests\")\n| iplocation client | eval Country=coalesce(Country,\"Unknown\") | sort - HTTP_200 - HTTP_500 - Score - Requests | head 200\n| rename client AS Client origin AS Origin | table Client Origin Country Behavior Requests Hosts \"Example hosts\" HTTP_200 HTTP_500 Score \"First seen\" \"Last seen\""
       }
     },
     "ds_uitgaand": {
       "type": "ds.search",
-      "name": "Web-server egress (inventory lookup)",
+      "name": "Optional web asset egress configuration",
       "options": {
-        "query": "index=$network_index|s$ sourcetype=$network_sourcetype|s$\n| eval src_addr=coalesce(src_ip,srcip,source_ip,src), dest_addr=coalesce(dest_ip,dstip,destination_ip,dest), dest_port=coalesce(dest_port,dstport,destination_port), bytes_sent=tonumber(coalesce(bytes_out,sentbyte,bytes_sent)), dest_name=lower(rtrim(coalesce(dest_host,dest_hostname,destination_hostname,query),\".\"))\n| lookup public_dashboard_web_assets.csv ip AS src_addr OUTPUT enabled AS asset_enabled\n| where asset_enabled=\"1\" AND (cidrmatch(\"0.0.0.0/0\",dest_addr) OR cidrmatch(\"::/0\",dest_addr))\n| where NOT (cidrmatch(\"10.0.0.0/8\",dest_addr) OR cidrmatch(\"172.16.0.0/12\",dest_addr) OR cidrmatch(\"192.168.0.0/16\",dest_addr) OR cidrmatch(\"127.0.0.0/8\",dest_addr) OR cidrmatch(\"169.254.0.0/16\",dest_addr) OR cidrmatch(\"fc00::/7\",dest_addr) OR cidrmatch(\"fe80::/10\",dest_addr) OR dest_addr=\"::1\")\n| where NOT match(dest_addr,$egress_exclusion_regex|s$)\n| fillnull value=\"unknown\" dest_port\n| stats count AS Events sum(bytes_sent) AS bytes dc(src_addr) AS Servers values(src_addr) AS sources min(_time) AS first max(_time) AS last BY dest_addr dest_port\n| iplocation dest_addr\n| eval Country=coalesce(Country,\"Unknown\"), \"Example servers\"=mvjoin(mvindex(sources,0,3),\", \"), MiB=round(bytes/1048576,2), \"First seen\"=strftime(first,\"%Y-%m-%d %H:%M\"), \"Last seen\"=strftime(last,\"%Y-%m-%d %H:%M\")\n| sort Servers Events | head 200\n| rename dest_addr AS Destination dest_port AS Port\n| table Destination Port Country Servers \"Example servers\" Events MiB \"First seen\" \"Last seen\""
+        "query": "| makeresults | eval Status=\"NOT CONFIGURED - enable web asset lookup\" | table Status"
       }
     },
     "ds_ioc": {
       "type": "ds.chain",
-      "name": "IOC match details",
+      "name": "IOC setup information",
       "options": {
         "extend": "ds_ioc_events",
-        "query": "| stats sum(event_count) AS Events values(feed) AS Feed values(match_side) AS \"Match side\" values(sensors) AS Sensors min(first) AS first max(last) AS last BY indicator\n| eval \"First seen\"=strftime(first,\"%Y-%m-%d %H:%M\"),\"Last seen\"=strftime(last,\"%Y-%m-%d %H:%M\")\n| sort - Events | head 200\n| rename indicator AS Indicator\n| table Indicator Feed \"Match side\" Events Sensors \"First seen\" \"Last seen\""
+        "query": "| table Status"
       }
     },
     "ds_details": {
@@ -600,21 +598,21 @@
       "name": "Suspicious request details",
       "options": {
         "extend": "ds_base",
-        "query": "| search origin=$origin_filter|s$\n| sort rank - _time\n| head 50\n| eval Time=strftime(_time,\"%Y-%m-%d %H:%M:%S\")\n| rename host AS Server client AS Client origin AS Origin status_code AS \"HTTP status\" assessment AS Assessment pattern AS Indicators path_sample AS \"Request path\"\n| table Time Server Client Origin \"HTTP status\" Assessment Indicators \"Request path\""
+        "query": "| search origin=\"$origin_filter$\"\n| sort rank - last_seen | head 50\n| eval Time=strftime(last_seen,\"%Y-%m-%d %H:%M:%S\"), \"HTTP status\"=if(status_code=-1,\"Unknown\",tostring(status_code))\n| rename host AS Server client AS Client origin AS Origin assessment AS Assessment pattern AS Indicators path_sample AS \"Example request path\" event_count AS Requests\n| table Time Server Client Origin \"HTTP status\" Assessment Indicators Requests \"Example request path\""
       }
     },
     "ds_akamai": {
       "type": "ds.search",
-      "name": "Optional WAF inspection (Akamai-compatible)",
+      "name": "Optional WAF inspection (common aliases and Akamai example)",
       "options": {
-        "query": "index=$waf_index|s$ sourcetype=$waf_sourcetype|s$\n| spath path=attackData.appliedAction output=waf_action\n| spath path=attackData.clientIP output=client\n| spath path=httpMessage.host output=site\n| spath path=httpMessage.method output=method\n| spath path=httpMessage.path output=path\n| spath path=httpMessage.status output=status_code\n| eval waf_action=coalesce(waf_action,action), client=coalesce(client,src,src_ip), site=coalesce(site,http_host,dest_host), method=coalesce(method,http_method), path=coalesce(path,uri_path,uri), status_code=coalesce(status_code,status,sc_status)\n| where match(path,\"(?i)(%E2%80%(9[89CD]|A[89])|%EF%BC%(82|87)|WinSxS|aspnet_webadmin|NEMESIIS|/\\(X\\(A\\)\\)/)\")\n| eval priority=case(match(lower(waf_action),\"^(deny|block|blocked|drop)\\z\"),3, match(lower(waf_action),\"^(alert|monitor|log)\\z\"),2,true(),1)\n| sort priority - _time | head 50\n| eval Time=strftime(_time,\"%Y-%m-%d %H:%M:%S\"), \"Request path\"=substr(mvindex(split(path,\"?\"),0),1,120)\n| rename site AS Site client AS Client method AS Method status_code AS Status waf_action AS Action\n| table Time Site Client Method Status Action \"Request path\""
+        "query": "index=* (sourcetype=*akamai* OR sourcetype=*waf*)\n| spath path=attackData.appliedAction output=waf_action\n| spath path=attackData.clientIP output=client\n| spath path=httpMessage.host output=site\n| spath path=httpMessage.method output=method\n| spath path=httpMessage.path output=path\n| spath path=httpMessage.status output=status_code\n| eval waf_action=coalesce(waf_action,action,action_taken,rule_action,\"unknown\"), client=coalesce(client,src,src_ip), site=coalesce(site,http_host,dest_host), method=coalesce(method,http_method), path=coalesce(path,uri_path,uri,url), status_code=coalesce(status_code,status,sc_status)\n| where match(path,\"(?i)(%E2%80%(9[89CD]|A[89])|%EF%BC%(82|87)|WinSxS|aspnet_webadmin|NEMESIIS|/\\(X\\(A\\)\\)/)\")\n| eval priority=case(match(lower(waf_action),\"^(deny|block|blocked|drop)\\z\"),3, match(lower(waf_action),\"^(alert|monitor|log)\\z\"),2,true(),1)\n| sort priority - _time | head 50\n| eval Time=strftime(_time,\"%Y-%m-%d %H:%M:%S\"), \"Request path\"=substr(mvindex(split(path,\"?\"),0),1,120)\n| rename site AS Site client AS Client method AS Method status_code AS Status waf_action AS Action\n| table Time Site Client Method Status Action \"Request path\""
       }
     },
     "ds_aspnet": {
       "type": "ds.search",
       "name": "ASP.NET path-related errors",
       "options": {
-        "query": "index=$windows_index|s$ sourcetype=$application_sourcetype|s$ (EventCode=1309 OR EventID=1309) \"exit above the top directory\"\n| rex field=_raw \"Request URL: (?<site>\\S+)\"\n| rex field=_raw \"User host address: (?<client>\\S+)\"\n| eval origin=case(isnull(client) OR NOT (cidrmatch(\"0.0.0.0/0\",client) OR cidrmatch(\"::/0\",client)),\"unknown\",cidrmatch(\"10.0.0.0/8\",client) OR cidrmatch(\"172.16.0.0/12\",client) OR cidrmatch(\"192.168.0.0/16\",client) OR cidrmatch(\"127.0.0.0/8\",client) OR cidrmatch(\"169.254.0.0/16\",client) OR cidrmatch(\"fc00::/7\",client) OR cidrmatch(\"fe80::/10\",client) OR client=\"::1\",\"internal\",true(),\"external\")\n| eval client=coalesce(client,\"unknown\")\n| search origin=$origin_filter|s$\n| eval site_name=replace(site,\"^https?://([^/:]+).*\",\"\\1\")\n| stats count AS Events dc(site_name) AS Sites values(site_name) AS site_list min(_time) AS first max(_time) AS last BY host client\n| eval \"Example sites\"=mvjoin(mvindex(site_list,0,2),\", \"),\"First seen\"=strftime(first,\"%Y-%m-%d %H:%M\"),\"Last seen\"=strftime(last,\"%Y-%m-%d %H:%M\")\n| sort - Events\n| rename host AS Server client AS Client\n| table Server Client Events Sites \"Example sites\" \"First seen\" \"Last seen\""
+        "query": "index=* (sourcetype=*wineventlog* OR sourcetype=*aspnet* OR source=\"*Application\") (EventCode=1309 OR EventID=1309) \"exit above the top directory\"\n| rex field=_raw \"Request URL: (?<site>\\S+)\"\n| rex field=_raw \"User host address: (?<client>\\S+)\"\n| eval origin=case(isnull(client) OR NOT match(client,\"^[0-9a-fA-F:.]+\\z\") OR NOT (cidrmatch(\"0.0.0.0/0\",client) OR cidrmatch(\"::/0\",client)),\"unknown\",cidrmatch(\"10.0.0.0/8\",client) OR cidrmatch(\"172.16.0.0/12\",client) OR cidrmatch(\"192.168.0.0/16\",client) OR cidrmatch(\"127.0.0.0/8\",client) OR cidrmatch(\"169.254.0.0/16\",client) OR cidrmatch(\"fc00::/7\",client) OR cidrmatch(\"fe80::/10\",client) OR client=\"::1\",\"internal\",true(),\"external\")\n| eval client=if(origin=\"unknown\",\"unknown\",lower(client))\n| search origin=\"$origin_filter$\"\n| eval site_name=replace(site,\"^https?://([^/:]+).*\",\"\\1\")\n| stats count AS Events dc(site_name) AS Sites values(site_name) AS site_list min(_time) AS first max(_time) AS last BY host client\n| eval \"Example sites\"=mvjoin(mvindex(site_list,0,2),\", \"),\"First seen\"=strftime(first,\"%Y-%m-%d %H:%M\"),\"Last seen\"=strftime(last,\"%Y-%m-%d %H:%M\")\n| sort - Events\n| rename host AS Server client AS Client\n| table Server Client Events Sites \"Example sites\" \"First seen\" \"Last seen\""
       }
     },
     "ds_nginx_proto": {
@@ -625,14 +623,14 @@
           "earliest": "-4h",
           "latest": "now"
         },
-        "query": "index=$nginx_index|s$ sourcetype IN ($nginx_access_sourcetype|s$,$nginx_plus_access_sourcetype|s$)\n| rex field=_raw \"^(?<ng_peer>\\S+)\\s\"\n| rex field=_raw \"\\\"[A-Z]+ [^\\\"]* HTTP/(?<parsed_protocol>[0-9]+(?:\\.[0-9]+)?)\\\"\"\n| eval protocol=replace(coalesce(http_version,parsed_protocol),\"(?i)^HTTP/\",\"\"), protocol=case(protocol=\"2\",\"2.0\",protocol=\"3\",\"3.0\",true(),protocol)\n| where isnotnull(protocol)\n| eval xff=coalesce(x_forwarded_for,cs_X_Forwarded_For,X_Forwarded_For,http_x_forwarded_for,ng_xff), xff=if(xff=\"-\" OR xff=\"\",null(),xff)\n| eval peer=coalesce(c_ip,src_ip,clientip,remote_addr,ng_peer), client=trim(mvindex(split(if($trust_xff|s$=\"1\",coalesce(xff,peer),peer),\",\"),0))\n| eval client=replace(client,\"^(\\d+\\.\\d+\\.\\d+\\.\\d+):\\d+\\z\",\"\\1\")\n| eval origin=case(isnull(client) OR NOT (cidrmatch(\"0.0.0.0/0\",client) OR cidrmatch(\"::/0\",client)),\"unknown\",cidrmatch(\"10.0.0.0/8\",client) OR cidrmatch(\"172.16.0.0/12\",client) OR cidrmatch(\"192.168.0.0/16\",client) OR cidrmatch(\"127.0.0.0/8\",client) OR cidrmatch(\"169.254.0.0/16\",client) OR cidrmatch(\"fc00::/7\",client) OR cidrmatch(\"fe80::/10\",client) OR client=\"::1\",\"internal\",true(),\"external\")\n| eval client=coalesce(client,\"unknown\")\n| stats count AS Requests count(eval(origin=\"external\")) AS External count(eval(origin=\"internal\")) AS Internal count(eval(origin=\"unknown\")) AS Unknown count(eval(protocol=\"2.0\" AND origin=\"external\")) AS HTTP2_external count(eval(protocol=\"2.0\" AND origin=\"internal\")) AS HTTP2_internal count(eval(protocol=\"3.0\")) AS HTTP3 max(_time) AS last BY host index\n| eval \"Last seen\"=strftime(last,\"%Y-%m-%d %H:%M\"), Observation=case(HTTP3>0,\"HTTP/3 observed\",HTTP2_external>0,\"HTTP/2 from external/other address\",HTTP2_internal>0,\"HTTP/2 from local address\",true(),\"No HTTP/2 or HTTP/3 signal in parsed traffic\")\n| sort - HTTP2_external - HTTP2_internal - HTTP3\n| rename host AS Server index AS Index\n| table Server Index Requests External Internal Unknown HTTP2_external HTTP2_internal HTTP3 Observation \"Last seen\""
+        "query": "index=* sourcetype=*nginx*access*\n| rex field=_raw \"^(?<ng_peer>\\S+)\\s\"\n| rex field=_raw \"\\\"[A-Z]+ [^\\\"]* HTTP/(?<parsed_protocol>[0-9]+(?:\\.[0-9]+)?)\\\"\"\n| eval protocol=replace(coalesce(http_version,parsed_protocol),\"(?i)^HTTP/\",\"\"), protocol=case(protocol=\"2\",\"2.0\",protocol=\"3\",\"3.0\",true(),protocol)\n| where isnotnull(protocol)\n| eval xff=coalesce(x_forwarded_for,cs_X_Forwarded_For,X_Forwarded_For,http_x_forwarded_for,ng_xff), xff=if(xff=\"-\" OR xff=\"\",null(),xff)\n| eval trust_xff=0, peer=coalesce(c_ip,src_ip,clientip,remote_addr,ng_peer,src), client=trim(mvindex(split(if(trust_xff=1,coalesce(xff,peer),peer),\",\"),0))\n| eval client=replace(client,\"^(\\d+\\.\\d+\\.\\d+\\.\\d+):\\d+\\z\",\"\\1\")\n| eval origin=case(isnull(client) OR NOT match(client,\"^[0-9a-fA-F:.]+\\z\") OR NOT (cidrmatch(\"0.0.0.0/0\",client) OR cidrmatch(\"::/0\",client)),\"unknown\",cidrmatch(\"10.0.0.0/8\",client) OR cidrmatch(\"172.16.0.0/12\",client) OR cidrmatch(\"192.168.0.0/16\",client) OR cidrmatch(\"127.0.0.0/8\",client) OR cidrmatch(\"169.254.0.0/16\",client) OR cidrmatch(\"fc00::/7\",client) OR cidrmatch(\"fe80::/10\",client) OR client=\"::1\",\"internal\",true(),\"external\")\n| eval client=if(origin=\"unknown\",\"unknown\",lower(client))\n| stats count AS Requests count(eval(origin=\"external\")) AS External count(eval(origin=\"internal\")) AS Internal count(eval(origin=\"unknown\")) AS Unknown count(eval(protocol=\"2.0\" AND origin=\"external\")) AS HTTP2_external count(eval(protocol=\"2.0\" AND origin=\"internal\")) AS HTTP2_internal count(eval(protocol=\"3.0\")) AS HTTP3 max(_time) AS last BY host index\n| eval \"Last seen\"=strftime(last,\"%Y-%m-%d %H:%M\"), Observation=case(HTTP3>0,\"HTTP/3 observed\",HTTP2_external>0,\"HTTP/2 from external/other address\",HTTP2_internal>0,\"HTTP/2 from local address\",true(),\"No HTTP/2 or HTTP/3 signal in parsed traffic\")\n| sort - HTTP2_external - HTTP2_internal - HTTP3\n| rename host AS Server index AS Index\n| table Server Index Requests External Internal Unknown HTTP2_external HTTP2_internal HTTP3 Observation \"Last seen\""
       }
     },
     "ds_nginx_fout_base": {
       "type": "ds.search",
       "name": "NGINX error events",
       "options": {
-        "query": "index=$nginx_index|s$ sourcetype IN ($nginx_error_sourcetype|s$,$nginx_plus_error_sourcetype|s$) (\"exited on signal\" OR \"worker_connections are not enough\" OR \"[emerg]\" OR \"[alert]\" OR \"[crit]\")\n| eval category=case(match(_raw,\"exited on signal\"),\"Worker exited on signal\",match(_raw,\"worker_connections are not enough\"),\"Connection limit\",match(_raw,\"\\[emerg\\]\"),\"Emergency\",match(_raw,\"\\[alert\\]\"),\"Alert\",true(),\"Critical\")\n| stats count AS events BY _time host category"
+        "query": "index=* sourcetype=*nginx*error* (\"exited on signal\" OR \"worker_connections are not enough\" OR \"[emerg]\" OR \"[alert]\" OR \"[crit]\")\n| eval category=case(match(_raw,\"exited on signal\"),\"Worker exited on signal\",match(_raw,\"worker_connections are not enough\"),\"Connection limit\",match(_raw,\"\\[emerg\\]\"),\"Emergency\",match(_raw,\"\\[alert\\]\"),\"Alert\",true(),\"Critical\")\n| stats count AS events BY _time host category"
       }
     },
     "ds_nginx_fout_tijd": {
@@ -659,14 +657,14 @@
           "earliest": "-4h",
           "latest": "now"
         },
-        "query": "index=$nginx_index|s$ sourcetype=$nginx_api_sourcetype|s$\n| stats latest(nginx.build) AS build latest(nginx.version) AS version latest(nginx.load_timestamp) AS started max(_time) AS last BY host\n| eval \"Last started\"=started,\"Last seen\"=strftime(last,\"%Y-%m-%d %H:%M\")\n| rename host AS Server build AS \"NGINX Plus build\" version AS \"Base version\"\n| table Server \"NGINX Plus build\" \"Base version\" \"Last started\" \"Last seen\""
+        "query": "index=* sourcetype=*nginx*api*\n| stats latest(nginx.build) AS build latest(nginx.version) AS version latest(nginx.load_timestamp) AS started max(_time) AS last BY host\n| eval \"Last started\"=started,\"Last seen\"=strftime(last,\"%Y-%m-%d %H:%M\")\n| rename host AS Server build AS \"NGINX Plus build\" version AS \"Base version\"\n| table Server \"NGINX Plus build\" \"Base version\" \"Last started\" \"Last seen\""
       }
     },
     "ds_proces": {
       "type": "ds.search",
-      "name": "Optional same-minute request and child-process correlation",
+      "name": "Optional preceding request + child process correlation",
       "options": {
-        "query": "(index=$web_index|s$ sourcetype=$iis_sourcetype|s$ (WinSxS OR aspnet_webadmin OR NEMESIIS OR \"%E2%80%9C\" OR \"%E2%80%9D\" OR \"%E2%80%A8\" OR \"%EF%BC%82\")) OR (index=$windows_index|s$ ((source=$sysmon_source|s$ (EventCode=1 OR EventID=1)) OR (source=$security_source|s$ (EventCode=4688 OR EventID=4688))))\n| where $process_window|s$!=\"-1s\"\n| eval event_type=if(sourcetype=$iis_sourcetype|s$,\"Request\",\"Process\"), parent=coalesce(ParentImage,ParentProcessName,Creator_Process_Name,parent_process_path), process=coalesce(Image,NewProcessName,New_Process_Name,process_path)\n| where event_type=\"Request\" OR (match(parent,\"(?i)w3wp\\.exe\\z\") AND match(process,\"(?i)(cmd|powershell|pwsh|whoami|hostname|ipconfig|tasklist|netstat|net1?|route|nltest|certutil|bitsadmin|curl|cscript|wscript|mshta|findstr)\\.exe\\z\"))\n| eval detail=if(event_type=\"Request\",substr(coalesce(cs_uri_stem,uri_path,\"\"),1,120),process), server=lower(host)\n| bin _time span=1m\n| stats dc(event_type) AS types values(detail) AS Details BY server _time\n| where types=2\n| eval Time=strftime(_time,\"%Y-%m-%d %H:%M\")\n| sort - _time | head 200\n| rename server AS Server\n| table Time Server Details",
+        "query": "(index=* sourcetype=*iis* (WinSxS OR aspnet_webadmin OR NEMESIIS OR \"%E2%80%9C\" OR \"%E2%80%9D\" OR \"%E2%80%A8\" OR \"%EF%BC%82\")) OR (index=* (((source=\"*Sysmon/Operational\" OR sourcetype=*sysmon*) AND (EventCode=1 OR EventID=1)) OR (source=\"*WinEventLog:Security\" AND (EventCode=4688 OR EventID=4688))))\n| where \"$process_window$\"!=\"-1s\"\n| eval event_id=tonumber(coalesce(EventCode,EventID)), event_type=if((event_id=1 AND (like(lower(source),\"%sysmon/operational\") OR like(lower(sourcetype),\"%sysmon%\"))) OR (event_id=4688 AND like(lower(source),\"%wineventlog:security\")),\"Process\",\"Request\"), parent=coalesce(ParentImage,ParentProcessName,Creator_Process_Name,parent_process_path), process=coalesce(Image,NewProcessName,New_Process_Name,process_path)\n| where event_type=\"Request\" OR (match(parent,\"(?i)w3wp\\.exe\\z\") AND match(process,\"(?i)(cmd|powershell|pwsh|whoami|hostname|ipconfig|tasklist|netstat|net1?|route|nltest|certutil|bitsadmin|curl|cscript|wscript|mshta|findstr)\\.exe\\z\"))\n| eval server=lower(host), request_time=if(event_type=\"Request\",_time,null()), request_path=if(event_type=\"Request\",substr(coalesce(cs_uri_stem,uri_path,\"\"),1,120),null())\n| sort 0 server _time\n| streamstats current=f last(request_time) AS preceding_request last(request_path) AS preceding_path BY server\n| where event_type=\"Process\" AND isnotnull(preceding_request) AND _time>=preceding_request AND _time-preceding_request<=60\n| eval \"Request time\"=strftime(preceding_request,\"%Y-%m-%d %H:%M:%S\"), \"Process time\"=strftime(_time,\"%Y-%m-%d %H:%M:%S\"), \"Elapsed (s)\"=_time-preceding_request\n| sort - _time | head 200 | rename server AS Server preceding_path AS \"Example request path\" process AS Process | table Server \"Request time\" \"Process time\" \"Elapsed (s)\" \"Example request path\" Process",
         "queryParameters": {
           "earliest": "$process_window$",
           "latest": "now"
@@ -675,9 +673,41 @@
     },
     "ds_ioc_events": {
       "type": "ds.search",
-      "name": "Network IOC matches",
+      "name": "Optional IOC configuration status",
       "options": {
-        "query": "index=$network_index|s$ sourcetype=$network_sourcetype|s$\n| eval src_addr=coalesce(src_ip,srcip,source_ip,src), dest_addr=coalesce(dest_ip,dstip,destination_ip,dest), dest_port=coalesce(dest_port,dstport,destination_port), bytes_sent=tonumber(coalesce(bytes_out,sentbyte,bytes_sent)), dest_name=lower(rtrim(coalesce(dest_host,dest_hostname,destination_hostname,query),\".\"))\n| lookup public_dashboard_iocs.csv indicator AS src_addr OUTPUT enabled AS src_enabled feed AS src_feed\n| lookup public_dashboard_iocs.csv indicator AS dest_addr OUTPUT enabled AS dest_enabled feed AS dest_feed\n| lookup public_dashboard_iocs.csv indicator AS dest_name OUTPUT enabled AS name_enabled feed AS name_feed\n| where src_enabled=\"1\" OR dest_enabled=\"1\" OR name_enabled=\"1\"\n| eval indicator=mvappend(if(src_enabled=\"1\",src_addr,null()),if(dest_enabled=\"1\",dest_addr,null()),if(name_enabled=\"1\",dest_name,null())), match_side=mvappend(if(src_enabled=\"1\",\"Source\",null()),if(dest_enabled=\"1\",\"Destination\",null()),if(name_enabled=\"1\",\"Destination hostname\",null())), feed=mvappend(if(src_enabled=\"1\",src_feed,null()),if(dest_enabled=\"1\",dest_feed,null()),if(name_enabled=\"1\",name_feed,null()))\n| eval indicator=mvjoin(mvdedup(indicator),\", \"), match_side=mvjoin(match_side,\", \"), feed=mvjoin(mvdedup(feed),\", \")\n| stats count AS event_count values(host) AS sensors min(_time) AS first max(_time) AS last BY indicator match_side feed"
+        "query": "| makeresults | eval Status=\"NOT CONFIGURED - enable local IOC lookup\" | table Status"
+      }
+    },
+    "ds_discovery": {
+      "type": "ds.search",
+      "name": "Candidate source discovery (indexed metadata)",
+      "options": {
+        "query": "| tstats count AS Events WHERE index=* (sourcetype=*iis* OR sourcetype=*nginx* OR sourcetype=access_combined* OR sourcetype=apache:access* OR sourcetype=*akamai* OR sourcetype=*waf* OR sourcetype=fgt_traffic* OR sourcetype=*fortigate* OR sourcetype=*pan*traffic* OR sourcetype=*firewall* OR sourcetype=*wineventlog* OR sourcetype=*sysmon* OR source=\"*Sysmon/Operational\") BY index sourcetype\n| sort - Events\n| head 200\n| rename index AS Index sourcetype AS Sourcetype\n| table Index Sourcetype Events"
+      }
+    },
+    "ds_coverage_status": {
+      "type": "ds.search",
+      "name": "Web source availability",
+      "options": {
+        "query": "| tstats count WHERE index=* sourcetype=*iis*\n| eval Status=if(count>0,\"DATA FOUND\",\"NO WEB DATA\") | table Status"
+      }
+    },
+    "ds_children": {
+      "type": "ds.search",
+      "name": "Suspicious IIS child processes (no request prerequisite)",
+      "options": {
+        "query": "index=* (((source=\"*Sysmon/Operational\" OR sourcetype=*sysmon*) AND (EventCode=1 OR EventID=1)) OR (source=\"*WinEventLog:Security\" AND (EventCode=4688 OR EventID=4688)))\n| eval parent=coalesce(ParentImage,ParentProcessName,Creator_Process_Name,parent_process_path), process=coalesce(Image,NewProcessName,New_Process_Name,process_path)\n| where match(parent,\"(?i)w3wp\\.exe\\z\") AND match(process,\"(?i)(cmd|powershell|pwsh|whoami|hostname|ipconfig|tasklist|netstat|net1?|route|nltest|certutil|bitsadmin|curl|cscript|wscript|mshta|findstr)\\.exe\\z\")\n| stats count AS Events min(_time) AS first max(_time) AS last values(parent) AS Parents BY host process\n| eval \"First seen\"=strftime(first,\"%Y-%m-%d %H:%M:%S\"),\"Last seen\"=strftime(last,\"%Y-%m-%d %H:%M:%S\")\n| sort - last | head 200 | rename host AS Server process AS Process | table Server Process Parents Events \"First seen\" \"Last seen\""
+      }
+    },
+    "ds_log_quality": {
+      "type": "ds.search",
+      "name": "IIS field coverage",
+      "options": {
+        "query": "index=* sourcetype=*iis*\n| rex field=_raw \"^(?<ng_peer>\\S+) .*?\\[[^\\]]+\\] \\\"(?<ng_m>[A-Z]+) (?<ng_uri>\\S+)[^\\\"]*\\\" (?<ng_st>\\d{3}) \\S+(?: \\\"[^\\\"]*\\\" \\\"(?<ng_ua>[^\\\"]*)\\\")?(?: \\\"(?<ng_xff>[^\\\"]*)\\\")?\"\n| eval status_code=tonumber(coalesce(sc_status,ng_st,status,http_status,status_code)), path=coalesce(cs_uri_stem,uri_path), uri=coalesce(ng_uri,if(isnotnull(cs_uri_stem),cs_uri_stem . if(isnull(cs_uri_query) OR cs_uri_query=\"-\",\"\",\"?\" . cs_uri_query),null()),uri,url,path), path=mvindex(split(uri,\"?\"),0)\n| eval ua=coalesce(ng_ua,cs_User_Agent,cs_User_Agent_,http_user_agent,user_agent,http_useragent), ua=if(ua=\"-\" OR ua=\"\",null(),ua)\n| eval xff=coalesce(x_forwarded_for,cs_X_Forwarded_For,X_Forwarded_For,http_x_forwarded_for,ng_xff), xff=if(xff=\"-\" OR xff=\"\",null(),xff)\n| eval trust_xff=0, peer=coalesce(c_ip,src_ip,clientip,remote_addr,ng_peer,src), client=trim(mvindex(split(if(trust_xff=1,coalesce(xff,peer),peer),\",\"),0))\n| eval client=replace(client,\"^(\\d+\\.\\d+\\.\\d+\\.\\d+):\\d+\\z\",\"\\1\")\n| eval origin=case(isnull(client) OR NOT match(client,\"^[0-9a-fA-F:.]+\\z\") OR NOT (cidrmatch(\"0.0.0.0/0\",client) OR cidrmatch(\"::/0\",client)),\"unknown\",cidrmatch(\"10.0.0.0/8\",client) OR cidrmatch(\"172.16.0.0/12\",client) OR cidrmatch(\"192.168.0.0/16\",client) OR cidrmatch(\"127.0.0.0/8\",client) OR cidrmatch(\"169.254.0.0/16\",client) OR cidrmatch(\"fc00::/7\",client) OR cidrmatch(\"fe80::/10\",client) OR client=\"::1\",\"internal\",true(),\"external\")\n| eval client=if(origin=\"unknown\",\"unknown\",lower(client))\n| stats count AS Events dc(host) AS Servers count(eval(origin=\"external\")) AS external count(eval(origin=\"unknown\")) AS unknown count(ua) AS ua_count count(status_code) AS status_count count(eval(isnotnull(path) AND len(path)>0)) AS path_count BY index sourcetype\n| eval \"External / other %\"=round(100*external/Events),\"Unknown client %\"=round(100*unknown/Events),\"User agent %\"=round(100*ua_count/Events),\"Status %\"=round(100*status_count/Events),\"Path %\"=round(100*path_count/Events), Coverage=case(status_count=0,\"Missing HTTP status\",path_count=0,\"Missing request path\",ua_count=0,\"Missing user agent\",unknown=Events,\"Missing or invalid client address\",external=0,\"No external/other addresses observed\",true(),\"Fields observed; validate completeness\")\n| sort Coverage index\n| rename index AS Index sourcetype AS Sourcetype\n| table Index Sourcetype Servers Events \"External / other %\" \"Unknown client %\" \"User agent %\" \"Status %\" \"Path %\" Coverage",
+        "queryParameters": {
+          "earliest": "-15m",
+          "latest": "now"
+        }
       }
     }
   },
@@ -685,7 +715,7 @@
     "type": "absolute",
     "options": {
       "width": 1440,
-      "height": 6400,
+      "height": 7540,
       "display": "auto-scale"
     },
     "structure": [
@@ -710,11 +740,41 @@
         }
       },
       {
-        "item": "v_h1",
+        "item": "v_source_heading",
         "type": "block",
         "position": {
           "x": 0,
           "y": 210,
+          "w": 1440,
+          "h": 100
+        }
+      },
+      {
+        "item": "v_coverage_status",
+        "type": "block",
+        "position": {
+          "x": 0,
+          "y": 320,
+          "w": 350,
+          "h": 230
+        }
+      },
+      {
+        "item": "v_sources",
+        "type": "block",
+        "position": {
+          "x": 370,
+          "y": 320,
+          "w": 1070,
+          "h": 230
+        }
+      },
+      {
+        "item": "v_h1",
+        "type": "block",
+        "position": {
+          "x": 0,
+          "y": 570,
           "w": 1440,
           "h": 110
         }
@@ -724,7 +784,7 @@
         "type": "block",
         "position": {
           "x": 0,
-          "y": 330,
+          "y": 690,
           "w": 345,
           "h": 150
         }
@@ -734,7 +794,7 @@
         "type": "block",
         "position": {
           "x": 365,
-          "y": 330,
+          "y": 690,
           "w": 345,
           "h": 150
         }
@@ -744,7 +804,7 @@
         "type": "block",
         "position": {
           "x": 730,
-          "y": 330,
+          "y": 690,
           "w": 345,
           "h": 150
         }
@@ -754,7 +814,7 @@
         "type": "block",
         "position": {
           "x": 1095,
-          "y": 330,
+          "y": 690,
           "w": 345,
           "h": 150
         }
@@ -764,7 +824,7 @@
         "type": "block",
         "position": {
           "x": 0,
-          "y": 500,
+          "y": 860,
           "w": 1440,
           "h": 280
         }
@@ -774,7 +834,7 @@
         "type": "block",
         "position": {
           "x": 0,
-          "y": 800,
+          "y": 1160,
           "w": 1440,
           "h": 160
         }
@@ -784,7 +844,7 @@
         "type": "block",
         "position": {
           "x": 0,
-          "y": 970,
+          "y": 1330,
           "w": 710,
           "h": 360
         }
@@ -794,7 +854,7 @@
         "type": "block",
         "position": {
           "x": 730,
-          "y": 970,
+          "y": 1330,
           "w": 710,
           "h": 360
         }
@@ -804,7 +864,7 @@
         "type": "block",
         "position": {
           "x": 0,
-          "y": 1350,
+          "y": 1710,
           "w": 1440,
           "h": 120
         }
@@ -814,7 +874,7 @@
         "type": "block",
         "position": {
           "x": 0,
-          "y": 1480,
+          "y": 1840,
           "w": 1440,
           "h": 360
         }
@@ -824,7 +884,7 @@
         "type": "block",
         "position": {
           "x": 0,
-          "y": 1860,
+          "y": 2220,
           "w": 1440,
           "h": 150
         }
@@ -834,7 +894,7 @@
         "type": "block",
         "position": {
           "x": 0,
-          "y": 2020,
+          "y": 2380,
           "w": 900,
           "h": 360
         }
@@ -844,7 +904,7 @@
         "type": "block",
         "position": {
           "x": 920,
-          "y": 2020,
+          "y": 2380,
           "w": 520,
           "h": 360
         }
@@ -854,7 +914,7 @@
         "type": "block",
         "position": {
           "x": 0,
-          "y": 2400,
+          "y": 2760,
           "w": 1440,
           "h": 90
         }
@@ -864,7 +924,7 @@
         "type": "block",
         "position": {
           "x": 0,
-          "y": 2500,
+          "y": 2860,
           "w": 1440,
           "h": 420
         }
@@ -874,7 +934,7 @@
         "type": "block",
         "position": {
           "x": 0,
-          "y": 2940,
+          "y": 3300,
           "w": 1440,
           "h": 130
         }
@@ -884,9 +944,19 @@
         "type": "input",
         "position": {
           "x": 0,
-          "y": 3080,
+          "y": 3440,
           "w": 345,
           "h": 90
+        }
+      },
+      {
+        "item": "v_children",
+        "type": "block",
+        "position": {
+          "x": 0,
+          "y": 3540,
+          "w": 1440,
+          "h": 280
         }
       },
       {
@@ -894,7 +964,7 @@
         "type": "block",
         "position": {
           "x": 0,
-          "y": 3180,
+          "y": 3840,
           "w": 1440,
           "h": 280
         }
@@ -904,7 +974,7 @@
         "type": "block",
         "position": {
           "x": 0,
-          "y": 3480,
+          "y": 4140,
           "w": 1440,
           "h": 150
         }
@@ -914,7 +984,7 @@
         "type": "block",
         "position": {
           "x": 0,
-          "y": 3640,
+          "y": 4300,
           "w": 1440,
           "h": 340
         }
@@ -924,7 +994,7 @@
         "type": "block",
         "position": {
           "x": 0,
-          "y": 4000,
+          "y": 4660,
           "w": 1440,
           "h": 340
         }
@@ -934,7 +1004,7 @@
         "type": "block",
         "position": {
           "x": 0,
-          "y": 4360,
+          "y": 5020,
           "w": 1440,
           "h": 210
         }
@@ -944,7 +1014,7 @@
         "type": "block",
         "position": {
           "x": 0,
-          "y": 4580,
+          "y": 5240,
           "w": 1440,
           "h": 300
         }
@@ -954,7 +1024,7 @@
         "type": "block",
         "position": {
           "x": 0,
-          "y": 4900,
+          "y": 5560,
           "w": 1440,
           "h": 260
         }
@@ -964,7 +1034,7 @@
         "type": "block",
         "position": {
           "x": 0,
-          "y": 5180,
+          "y": 5840,
           "w": 1440,
           "h": 300
         }
@@ -974,7 +1044,7 @@
         "type": "block",
         "position": {
           "x": 0,
-          "y": 5500,
+          "y": 6160,
           "w": 1440,
           "h": 300
         }
@@ -984,9 +1054,29 @@
         "type": "block",
         "position": {
           "x": 0,
-          "y": 5820,
+          "y": 6480,
           "w": 1440,
           "h": 560
+        }
+      },
+      {
+        "item": "v_quality_heading",
+        "type": "block",
+        "position": {
+          "x": 0,
+          "y": 7080,
+          "w": 1440,
+          "h": 90
+        }
+      },
+      {
+        "item": "v_quality",
+        "type": "block",
+        "position": {
+          "x": 0,
+          "y": 7180,
+          "w": 1440,
+          "h": 340
         }
       }
     ],

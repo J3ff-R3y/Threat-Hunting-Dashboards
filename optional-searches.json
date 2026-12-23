@@ -1,0 +1,123 @@
+{
+  "web-server-threat-hunting.json": {
+    "network_ioc": {
+      "dataSources": {
+        "ds_ioc_events": {
+          "type": "ds.search",
+          "name": "Network IOC matches",
+          "options": {
+            "query": "index=* (sourcetype=fgt_traffic* OR sourcetype=*fortigate* OR sourcetype=*pan*traffic* OR sourcetype=*firewall*)\n| eval src_addr=coalesce(src_ip,srcip,source_ip,src), dest_addr=coalesce(dest_ip,dstip,destination_ip,dest), dest_port=coalesce(dest_port,dstport,destination_port), bytes_sent=tonumber(coalesce(bytes_out,sentbyte,bytes_sent)), dest_name=lower(rtrim(coalesce(dest_host,dest_hostname,destination_hostname,query),\".\"))\n| lookup public_dashboard_iocs.csv indicator AS src_addr OUTPUT enabled AS src_enabled feed AS src_feed\n| lookup public_dashboard_iocs.csv indicator AS dest_addr OUTPUT enabled AS dest_enabled feed AS dest_feed\n| lookup public_dashboard_iocs.csv indicator AS dest_name OUTPUT enabled AS name_enabled feed AS name_feed\n| where src_enabled=\"1\" OR dest_enabled=\"1\" OR name_enabled=\"1\"\n| eval indicator=mvappend(if(src_enabled=\"1\",src_addr,null()),if(dest_enabled=\"1\",dest_addr,null()),if(name_enabled=\"1\",dest_name,null())), match_side=mvappend(if(src_enabled=\"1\",\"Source\",null()),if(dest_enabled=\"1\",\"Destination\",null()),if(name_enabled=\"1\",\"Destination hostname\",null())), feed=mvappend(if(src_enabled=\"1\",src_feed,null()),if(dest_enabled=\"1\",dest_feed,null()),if(name_enabled=\"1\",name_feed,null()))\n| eval indicator=mvjoin(mvdedup(indicator),\", \"), match_side=mvjoin(match_side,\", \"), feed=mvjoin(mvdedup(feed),\", \")\n| stats count AS event_count values(host) AS sensors min(_time) AS first max(_time) AS last BY indicator match_side feed"
+          }
+        },
+        "ds_k_ioc": {
+          "type": "ds.chain",
+          "name": "Network events matching an enabled IOC",
+          "options": {
+            "extend": "ds_ioc_events",
+            "query": "| stats sum(event_count) AS n | eval n=coalesce(n,0)"
+          }
+        },
+        "ds_ioc": {
+          "type": "ds.chain",
+          "name": "IOC match details",
+          "options": {
+            "extend": "ds_ioc_events",
+            "query": "| stats sum(event_count) AS Events values(feed) AS Feed values(match_side) AS \"Match side\" values(sensors) AS Sensors min(first) AS first max(last) AS last BY indicator\n| eval \"First seen\"=strftime(first,\"%Y-%m-%d %H:%M\"),\"Last seen\"=strftime(last,\"%Y-%m-%d %H:%M\")\n| sort - Events | head 200\n| rename indicator AS Indicator\n| table Indicator Feed \"Match side\" Events Sensors \"First seen\" \"Last seen\""
+          }
+        }
+      },
+      "visualizations": {
+        "v_k4": {
+          "type": "splunk.singlevalue",
+          "title": "Network IOC matches",
+          "description": "Events matching enabled local indicators. Requires the IOC lookup and network logs; independent of origin filter.",
+          "dataSources": {
+            "primary": "ds_k_ioc"
+          },
+          "options": {
+            "backgroundColor": "transparent",
+            "trendDisplay": "off",
+            "sparklineDisplay": "off",
+            "majorColor": "> majorValue | rangeValue(cfg)"
+          },
+          "context": {
+            "cfg": [
+              {
+                "to": 1,
+                "value": "#667085"
+              },
+              {
+                "from": 1,
+                "value": "#D41F1F"
+              }
+            ]
+          }
+        },
+        "v_t5": {
+          "type": "splunk.table",
+          "title": "Network events matching local IOCs",
+          "description": "Requires enabled local indicators. An empty table may mean no configured IOCs or unavailable logs.",
+          "dataSources": {
+            "primary": "ds_ioc"
+          },
+          "options": {
+            "count": 10,
+            "wrap": true
+          }
+        }
+      }
+    },
+    "web_asset_egress": {
+      "dataSources": {
+        "ds_uitgaand": {
+          "type": "ds.search",
+          "name": "Web-server egress (inventory lookup)",
+          "options": {
+            "query": "index=* (sourcetype=fgt_traffic* OR sourcetype=*fortigate* OR sourcetype=*pan*traffic* OR sourcetype=*firewall*)\n| eval src_addr=coalesce(src_ip,srcip,source_ip,src), dest_addr=coalesce(dest_ip,dstip,destination_ip,dest), dest_port=coalesce(dest_port,dstport,destination_port), bytes_sent=tonumber(coalesce(bytes_out,sentbyte,bytes_sent)), dest_name=lower(rtrim(coalesce(dest_host,dest_hostname,destination_hostname,query),\".\"))\n| lookup public_dashboard_web_assets.csv ip AS src_addr OUTPUT enabled AS asset_enabled\n| where asset_enabled=\"1\" AND (cidrmatch(\"0.0.0.0/0\",dest_addr) OR cidrmatch(\"::/0\",dest_addr))\n| where NOT (cidrmatch(\"10.0.0.0/8\",dest_addr) OR cidrmatch(\"172.16.0.0/12\",dest_addr) OR cidrmatch(\"192.168.0.0/16\",dest_addr) OR cidrmatch(\"127.0.0.0/8\",dest_addr) OR cidrmatch(\"169.254.0.0/16\",dest_addr) OR cidrmatch(\"fc00::/7\",dest_addr) OR cidrmatch(\"fe80::/10\",dest_addr) OR dest_addr=\"::1\")\n| where NOT match(dest_addr,\"(?!)\")\n| fillnull value=\"unknown\" dest_port\n| eval network_action=coalesce(action,action_taken,\"unknown\")\n| stats count AS Events values(network_action) AS Action sum(bytes_sent) AS bytes dc(src_addr) AS Servers values(src_addr) AS sources min(_time) AS first max(_time) AS last BY dest_addr dest_port\n| iplocation dest_addr\n| eval Country=coalesce(Country,\"Unknown\"), \"Example servers\"=mvjoin(mvindex(sources,0,3),\", \"), MiB=round(bytes/1048576,2), \"First seen\"=strftime(first,\"%Y-%m-%d %H:%M\"), \"Last seen\"=strftime(last,\"%Y-%m-%d %H:%M\")\n| sort Servers Events | head 200\n| rename dest_addr AS Destination dest_port AS Port\n| table Destination Port Country Servers \"Example servers\" Action Events MiB \"First seen\" \"Last seen\""
+          }
+        }
+      },
+      "visualizations": {
+        "v_t4": {
+          "type": "splunk.table",
+          "title": "Web-server egress candidates",
+          "description": "Requires an enabled web asset lookup and network logs. Check firewall action and destination context.",
+          "dataSources": {
+            "primary": "ds_uitgaand"
+          },
+          "options": {
+            "count": 10,
+            "wrap": true
+          }
+        }
+      }
+    }
+  },
+  "ai-assisted-web-attack-hunting.json": {
+    "network_ioc": {
+      "dataSources": {
+        "ds_fw": {
+          "type": "ds.search",
+          "name": "Network events matching enabled IOCs",
+          "options": {
+            "query": "index=* (sourcetype=fgt_traffic* OR sourcetype=*fortigate* OR sourcetype=*pan*traffic* OR sourcetype=*firewall*)\n| eval src_addr=coalesce(src_ip,srcip,source_ip,src), dest_addr=coalesce(dest_ip,dstip,destination_ip,dest), dest_port=coalesce(dest_port,dstport,destination_port), bytes_sent=tonumber(coalesce(bytes_out,sentbyte,bytes_sent)), dest_name=lower(rtrim(coalesce(dest_host,dest_hostname,destination_hostname,query),\".\"))\n| lookup public_dashboard_iocs.csv indicator AS src_addr OUTPUT enabled AS src_enabled feed AS src_feed\n| lookup public_dashboard_iocs.csv indicator AS dest_addr OUTPUT enabled AS dest_enabled feed AS dest_feed\n| lookup public_dashboard_iocs.csv indicator AS dest_name OUTPUT enabled AS name_enabled feed AS name_feed\n| where src_enabled=\"1\" OR dest_enabled=\"1\" OR name_enabled=\"1\"\n| eval indicator=mvappend(if(src_enabled=\"1\",src_addr,null()),if(dest_enabled=\"1\",dest_addr,null()),if(name_enabled=\"1\",dest_name,null())), match_side=mvappend(if(src_enabled=\"1\",\"Source\",null()),if(dest_enabled=\"1\",\"Destination\",null()),if(name_enabled=\"1\",\"Destination hostname\",null())), feed=mvappend(if(src_enabled=\"1\",src_feed,null()),if(dest_enabled=\"1\",dest_feed,null()),if(name_enabled=\"1\",name_feed,null()))\n| eval indicator=mvjoin(mvdedup(indicator),\", \"), match_side=mvjoin(match_side,\", \"), feed=mvjoin(mvdedup(feed),\", \")\n| stats count AS Events values(action) AS Action values(feed) AS Feed values(match_side) AS \"Match side\" values(src_addr) AS Sources values(dest_addr) AS Destinations sum(bytes_sent) AS \"Bytes sent\" max(_time) AS last BY indicator\n| eval \"Last seen\"=strftime(last,\"%Y-%m-%d %H:%M\")\n| sort - Events | head 200\n| rename indicator AS Indicator\n| table Indicator Feed \"Match side\" Events Action Sources Destinations \"Bytes sent\" \"Last seen\""
+          }
+        }
+      },
+      "visualizations": {
+        "v_t4": {
+          "type": "splunk.table",
+          "title": "Network IOC matches",
+          "description": "Requires the IOC lookup and network telemetry.",
+          "dataSources": {
+            "primary": "ds_fw"
+          },
+          "options": {
+            "count": 5,
+            "showRowNumbers": false
+          }
+        }
+      }
+    }
+  }
+}
