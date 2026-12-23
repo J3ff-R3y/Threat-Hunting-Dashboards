@@ -11,7 +11,7 @@ Two reusable defensive hunting views for **Splunk Dashboard Studio** (Enterprise
 
 1. In a suitable Splunk app, create a **Dashboard Studio** dashboard with an absolute layout (not a Classic Dashboard).
 2. Open the dashboard source editor, replace the definition with the contents of either JSON file, and save. Repeat for the other file.
-3. Check **Quick Start — source discovery** near the top. It lists candidate index/sourcetype combinations from indexed metadata in the chosen time range. It can include candidates for optional integrations. Check the web-log availability indicator and the field-coverage table before interpreting empty detection panels.
+3. Check **Quick Start — web access sources** (AI) or **Quick Start — web server sources** (IIS/NGINX) near the top. The table lists only candidate web index/sourcetype combinations used by the main web searches, grouped by log family. Optional network, WAF and Windows/Sysmon sources are not included in this inventory. Check the web-log availability indicator and the field-coverage table before interpreting empty detection panels.
 4. Confirm the search account can access relevant indexes. Select a short time range and check job performance, field names, and representative events. Broaden the time range only once performance is understood.
 5. Tune the search scopes, parsing, thresholds and approved-scanner exclusions for your own environment.
 
@@ -30,7 +30,7 @@ Search predicates such as `index=* sourcetype=*iis*` search non-internal indexes
 | Network (optional) | `fgt_traffic*`, `*fortigate*`, `*pan*traffic*`, `*firewall*` |
 | Windows | Common `*wineventlog*`, `*aspnet*`, Application and Security source names; Sysmon source or sourcetype pattern |
 
-Use the source editor to adjust the initial search predicate. For example, change the relevant IIS data-source predicate from `index=* sourcetype=*iis*` to `index="YOUR_WEB_INDEX" sourcetype="YOUR_IIS_SOURCETYPE"`. Change the related coverage and correlation predicates consistently. Where different log families reside in different indexes, use separate scopes for each. Leave the discovery query broad if it is useful for inventory; the availability and coverage checks should match the core search scope. For a dashboard in a restricted environment, narrow discovery too. Source names alone do not guarantee schema compatibility, and fields may need manual extraction.
+Use the source editor to adjust the initial search predicate. For example, change the relevant IIS data-source predicate from `index=* sourcetype=*iis*` to `index="YOUR_WEB_INDEX" sourcetype="YOUR_IIS_SOURCETYPE"`. Change the related coverage and correlation predicates consistently. Where different log families reside in different indexes, use separate scopes for each. Keep the discovery, availability and field-coverage predicates aligned with the actual web search scopes. The web server dashboard reports IIS availability independently of the NGINX inventory. For optional integrations, discover their own relevant source types separately. Source names alone do not guarantee schema compatibility, and fields may need manual extraction.
 
 The global time range starts at 60 minutes; field-coverage panels sample the last 15 minutes; NGINX protocol and Plus API inventory use the last four hours; the Sysmon file-name heuristic uses the last 24 hours. Heavy request-to-process correlation has its own selector and is Off by default (a minimal one-second job may still dispatch). The origin filter starts at All; it affects IIS/ASP.NET panels and the AI behavior section, not all optional sources.
 
@@ -43,7 +43,17 @@ python tools/configure_dashboard.py web --web-index web --nginx-index web --wind
 python tools/configure_dashboard.py ai --web-index web --windows-index windows --output ai-local.json
 ```
 
-This changes index scopes for the corresponding searches and the core availability check, but preserves broad candidate-source discovery and generic sourcetype predicates. Use `--network-index` and `--waf-index` to narrow those sources. The AI dashboard uses one web index/pattern for all configured web access log families. Existing output files are never overwritten. Review the generated SPL, change local sourcetype/field names where required, and import the generated JSON instead of the default version. **Do not commit local configurations.**
+This changes index scopes for the corresponding searches, web source discovery and the core availability check, while preserving generic sourcetype predicates. Use `--network-index` and `--waf-index` to narrow those sources. The AI dashboard uses one web index/pattern for all configured web access log families. Existing output files are never overwritten. Review the generated SPL, change local sourcetype/field names where required, and import the generated JSON instead of the default version. **Do not commit local configurations.**
+
+## Discover optional telemetry separately
+
+Optional network/WAF/Sysmon log volumes can overwhelm the core source inventory and are intentionally excluded. For example, identify candidate Sysmon sources in Search & Reporting with:
+
+```spl
+| tstats count WHERE index=* (source="*Sysmon/Operational" OR sourcetype=*sysmon*) BY index sourcetype
+```
+
+This only identifies candidate source metadata; check the required event IDs and extracted fields before relying on an optional panel. Use a short time range and a specific index where possible.
 
 ## Enable optional network panels
 
@@ -84,10 +94,10 @@ Private/local is heuristically classified using common private, loopback, link-l
 
 ## Detection boundaries and performance
 
-- A matching indexed source (`DATA FOUND`) is separate from parsed field coverage and from a detector reporting `NO MATCHES`. No data, missing fields, retention, access permissions and false negatives all affect coverage.
+- A matching indexed source (`DATA FOUND` or `IIS DATA FOUND`) is separate from parsed field coverage and from a detector reporting `NO MATCHES`. No data, missing fields, retention, access permissions and false negatives all affect coverage.
 - HTTP 200/2xx, HTTP errors, tool names, unusual file names and process co-occurrence do not demonstrate successful exploitation, compromise or AI involvement. Chronology such as an earlier 404 and later 200 is a clue only. Review endpoint, application, network and asset evidence together.
 - Tool fingerprint counts count each matching request once even when several labels match; the trend groups by maximum strength. Unknown addresses are not counted as distinct clients. High-rate behavior aggregates in one-minute buckets; shared addresses and timing boundaries affect detection.
-- Candidate-source discovery uses `tstats` on indexed metadata. Raw searches with leading wildcards across all accessible indexes can still be expensive. Start short, use exact sourcetypes/indexes in production, monitor search jobs, and consider accelerated CIM data models, summary indexes or scheduled searches after testing at scale. Transforming the IIS base search reduces the risk of incomplete non-transforming post-process results, but high-cardinality aggregates and chain searches can still exceed resource limits.
+- Web source discovery uses `tstats` on indexed metadata and lists only candidate core web log families, not optional integration sources. Raw searches with leading wildcards across all accessible indexes can still be expensive. Start short, use exact sourcetypes/indexes in production, monitor search jobs, and consider accelerated CIM data models, summary indexes or scheduled searches after testing at scale. Transforming the IIS base search reduces the risk of incomplete non-transforming post-process results, but high-cardinality aggregates and chain searches can still exceed resource limits.
 - There is no bundled active threat-intelligence feed, current CVE list or fixed vulnerability-version range. Validate signatures, current affected/fixed versions and campaign associations against trusted published research/vendor advisories. The Defender queries are manual examples; update CVE placeholders from verified advisories.
 - Request paths, host names, user agents, file names and IP addresses may be sensitive during live use. Do not publicly share populated screenshots, exports or local configuration without separate review.
 - Both definitions are intended as defensive hunting views, not production alert rules. Establish local baselines and tune thresholds before relying on them for triage.

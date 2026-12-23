@@ -20,7 +20,7 @@ GROUPS = {
         'waf_index': ['ds_akamai'],
     },
     'ai': {
-        'web_index': ['ds_vp', 'ds_gd', 'ds_dt', 'ds_dk', 'ds_coverage_status'],
+        'web_index': ['ds_vp', 'ds_gd', 'ds_dt', 'ds_dk', 'ds_coverage_status', 'ds_discovery'],
         'windows_index': ['ds_sys'],
         'network_index': ['ds_fw'],
     },
@@ -54,6 +54,11 @@ def main():
             ds = dashboard['dataSources'][ds_id]
             ds['options']['query'] = ds['options']['query'].replace('index=*', f'index="{val}"')
     if args.dashboard == 'web':
+        # Discovery follows independent IIS and NGINX scopes.
+        discovery = dashboard['dataSources']['ds_discovery']['options']['query']
+        discovery = discovery.replace('index=* sourcetype=*iis*', f'index="{args.web_index}" sourcetype=*iis*', 1)
+        discovery = discovery.replace('index=*', f'index="{args.nginx_index}"', 1)
+        dashboard['dataSources']['ds_discovery']['options']['query'] = discovery
         # Correlation has independent web and Windows scopes.
         q = dashboard['dataSources']['ds_proces']['options']['query']
         q = q.replace('index=* sourcetype=*iis*', f'index="{args.web_index}" sourcetype=*iis*', 1)
@@ -62,7 +67,7 @@ def main():
     with args.output.open('x', encoding='utf-8') as f:
         json.dump(dashboard, f, ensure_ascii=False, indent=2)
         f.write('\n')
-    print(f'Created {args.output}. Candidate-source discovery remains broad; edit exact sourcetypes and field mappings as needed.')
+    print(f'Created {args.output}. Web source discovery follows the configured index scopes; edit exact sourcetypes and field mappings as needed.')
 
 if __name__ == '__main__':
     main()

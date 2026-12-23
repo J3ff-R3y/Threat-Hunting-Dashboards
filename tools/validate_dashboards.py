@@ -42,6 +42,10 @@ def validate(path, dashboard, quick_start=False):
             if ch in '([': stack.append(ch)
             elif ch in ')]': assert stack and stack.pop()=={')':'(',']':'['}[ch], (key,'delimiter mismatch')
         assert not quoted and not stack, (key,'unclosed delimiter')
+    if quick_start:
+        discovery = ds['ds_discovery']['options']['query'].split('\n', 1)[0].lower()
+        assert not any(term in discovery for term in ('firewall','fortigate','fgt_traffic','wineventlog','sysmon','akamai','*waf*','pan*traffic')), 'Optional integration leaked into core web discovery'
+        assert 'sourcetype=*iis*' in discovery and 'sourcetype=*nginx*access*' in discovery, 'Core web discovery scope missing'
     assert max(chains.values(),default=0)<=10,'Too many direct chain searches'
     for key, v in vis.items():
         assert all(x in ds for x in v.get('dataSources',{}).values()),(key,'invalid data source')

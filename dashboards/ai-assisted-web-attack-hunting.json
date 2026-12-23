@@ -363,7 +363,7 @@
     "v_source_heading": {
       "type": "splunk.markdown",
       "options": {
-        "markdown": "## Quick Start — source discovery\nCandidate source names and event volumes in the selected time window. DATA FOUND means matching indexed events exist, not that extraction or detection coverage is complete. If none are listed, adjust index/sourcetype criteria in the searches."
+        "markdown": "## Quick Start — web access sources\nOnly candidate IIS, NGINX and Apache/combined access sources used by the primary detection searches are listed. DATA FOUND means matching events exist, not that fields are parsed. Optional network and Sysmon sources are intentionally excluded."
       }
     },
     "v_coverage_status": {
@@ -394,8 +394,8 @@
     },
     "v_sources": {
       "type": "splunk.table",
-      "title": "Candidate data sources",
-      "description": "Metadata only. Narrow searches to known indexes and exact sourcetypes for production.",
+      "title": "Candidate web access sources",
+      "description": "Matching indexed web access sourcetypes and event counts. Windows, firewall and optional sources are not included.",
       "dataSources": {
         "primary": "ds_discovery"
       },
@@ -530,9 +530,9 @@
     },
     "ds_discovery": {
       "type": "ds.search",
-      "name": "Candidate source discovery (indexed metadata)",
+      "name": "Web source discovery (indexed metadata)",
       "options": {
-        "query": "| tstats count AS Events WHERE index=* (sourcetype=*iis* OR sourcetype=*nginx* OR sourcetype=access_combined* OR sourcetype=apache:access* OR sourcetype=*akamai* OR sourcetype=*waf* OR sourcetype=fgt_traffic* OR sourcetype=*fortigate* OR sourcetype=*pan*traffic* OR sourcetype=*firewall* OR sourcetype=*wineventlog* OR sourcetype=*sysmon* OR source=\"*Sysmon/Operational\") BY index sourcetype\n| sort - Events\n| head 200\n| rename index AS Index sourcetype AS Sourcetype\n| table Index Sourcetype Events"
+        "query": "| tstats count AS Events WHERE index=* (sourcetype=*iis* OR sourcetype=*nginx*access* OR sourcetype=access_combined* OR sourcetype=apache:access*) BY index sourcetype\n| eval family=case(like(lower(sourcetype),\"%iis%\"),\"IIS access candidate\",like(lower(sourcetype),\"%nginx%access%\"),\"NGINX access\",like(lower(sourcetype),\"apache:access%\"),\"Apache access\",true(),\"Combined access\")\n| sort 0 family - Events\n| head 200\n| rename family AS \"Log family\" index AS Index sourcetype AS Sourcetype\n| table \"Log family\" Index Sourcetype Events"
       }
     },
     "ds_coverage_status": {
